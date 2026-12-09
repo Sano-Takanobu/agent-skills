@@ -348,6 +348,12 @@ a:focus-visible, code:focus-visible { outline: 2px solid var(--accent); outline-
       <td class="team"><span class="badge b-team">チーム(6〜7役・逐次)</span><span class="team-desc">Redmineチケット または Crashlytics issue URL 起点のクラッシュ根本原因調査(iOS・完全読み取り専用)。オーケストレーター本体が専用サブエージェントを逐次起動: ticket-analyst(チケット事実確認・<em>Redmine起点のみ</em>)→ crashlytics-analyst(issue・stack trace分析)→ code-mapper(stack traceとコード照合)→ hypothesis-builder(原因仮説)→ falsifier(独立反証)→ reporter(レポート統合)。Crashlytics URL 起点ではチケット確認を省き、URL から抽出した issue ID(sessionEventKey も活用)の深掘りから開始する。仮説を作る者と反証する者を別エージェントに分離</span></td>
     </tr>
     <tr>
+      <td class="skill">hit-radar-weekly</td>
+      <td class="slash"><code>/hit-radar-weekly [YYYY-MM-DD]</code>(省略時 今日)</td>
+      <td class="nl"><span class="warn">自然言語では起動しない(disable-model-invocation)。明示的に /hit-radar-weekly と打ったときのみ</span></td>
+      <td class="team"><span class="badge b-team">チーム(5役)</span><span class="team-desc">自社電子書籍ストアの公開ランキング・商品ページ(既存 Chrome 経由)、Wikimedia の閲覧数、マンガニュースサイトの見出しから、まだ売れ筋ではないが上がり始めた作品と今後のイベントを拾う「ヒット作品予兆」の週次レポート。規約台帳で承認済みの情報源のみ使用し、収集はスクリプトで機械的に行う。オーケストレーター本体が専用サブエージェントを起動: catalyst-analyst(放送・新刊・受賞などの確定イベント)と momentum-investigator(上昇要因の裏取り)を並列 → forecaster(採点可能な予測と販促の打ち手カード)→ falsifier(独立反証。NEEDS_EVIDENCE は 1 回だけ差し戻し)→ reporter(レポート統合)。反証を通った予測だけを予測台帳に登録し、後日のランで機械的に採点する。検証(A)決定論スクリプト+検証(B)別モデル点検を通過後、社内向けスライド(pptx)を生成。予算(サブエージェント 8 回・Web 検索 30 件・自社ページ 50 件)で打ち切る</span></td>
+    </tr>
+    <tr>
       <td class="skill">ios-bug-triage</td>
       <td class="slash"><code>/ios-bug-triage &lt;Redmine チケット URL&gt; [--no-publish]</code></td>
       <td class="nl"><span class="warn">自然言語では起動しない(disable-model-invocation)。明示的に /ios-bug-triage と打ったときのみ</span></td>
