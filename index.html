@@ -4,588 +4,6098 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Claude Code スキルカタログ — 業務iOS開発環境の実例</title>
+<!--
+  このファイルの構造(人にも AI エージェントにも向けた説明)
+  - カタログの事実はすべて id="catalog-data" の script 要素(type は application/json)の JSON 1 か所にある。
+    画面はその JSON から描画しているだけで、本文の HTML に事実は書いていない。
+  - JSON の主なキー: meta(検証日・検証範囲・直した差分)/ sources(スキルの出どころ)/
+    groups(独自運用スキルの用途別の並び)/ situations(状況ごとの入口と受け渡し)/
+    patterns(複数スキルに共通する設計)/ skills(1 スキル 1 要素)。
+  - skills[].invoke: nl=自然言語で起動 / explicit=打ったときだけ / named=名指し時のみ /
+    auto=作業時に自動参照 / none=単体では起動しない。
+  - skills[].basis: definition=スキル定義ファイルを読んで確認 / listing=セッションのスキル一覧の説明文で確認 /
+    carried=以前の版の記述を引き継ぎ(今回は未確認)。
+  - 内容を更新するときは JSON だけを書き換える。SKILL.md の frontmatter と本文、専用サブエージェント定義を
+    読み直して突き合わせ、meta.verifiedOn と meta.changes を更新する。
+-->
 <style>
 :root {
-  --bg: #FBFAF7;
-  --surface: #FFFFFF;
-  --ink: #23282E;
-  --muted: #6E6A63;
-  --accent: #31597F;
-  --accent-ink: #274763;
-  --border: #E5E1D8;
-  --border-soft: #EEEBE3;
-  --code-bg: #F1EEE6;
-  --team-bg: #E3EBF3; --team-fg: #274763;
-  --verify-bg: #E2EFEA; --verify-fg: #245C48;
-  --router-bg: #F3EBDD; --router-fg: #7A5A24;
-  --solo-bg: #ECEAE4; --solo-fg: #5A564E;
-  --none-fg: #8B877E;
+  --bg: #FBFAF7; --surface: #FFFFFF; --sunken: #F5F2EB;
+  --ink: #23282E; --muted: #6A665F; --faint: #A39E93;
+  --accent: #31597F; --accent-ink: #274763;
+  --border: #E5E1D8; --border-soft: #EEEBE3; --code-bg: #F1EEE6;
+  --sub-bg: #E3EBF3; --sub-fg: #274763; --sub-dot: #4C7BA6;
+  --script-bg: #E2EFEA; --script-fg: #245C48; --script-dot: #3F8F72;
+  --human-bg: #F3EBDD; --human-fg: #7A5A24; --human-dot: #BE8A30;
+  --main-bg: #ECEAE4; --main-fg: #4F4B44; --main-dot: #8B877E;
+  --ext-bg: #F4E4E1; --ext-fg: #8A3B2E;
+  --flash: #FFF3C9;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #15181C;
-    --surface: #1C2025;
-    --ink: #E9E7E1;
-    --muted: #9A968E;
-    --accent: #85AACB;
-    --accent-ink: #A9C6DE;
-    --border: #2E333A;
-    --border-soft: #262B31;
-    --code-bg: #262A30;
-    --team-bg: #253442; --team-fg: #A9C6DE;
-    --verify-bg: #22362E; --verify-fg: #93C6AF;
-    --router-bg: #3A3222; --router-fg: #D6B87A;
-    --solo-bg: #2A2D31; --solo-fg: #B3AFA7;
-    --none-fg: #7A766E;
+  :root:not([data-theme="light"]) {
+    --bg: #15181C; --surface: #1C2025; --sunken: #191C21;
+    --ink: #E9E7E1; --muted: #A09C94; --faint: #6F6B64;
+    --accent: #85AACB; --accent-ink: #A9C6DE;
+    --border: #2E333A; --border-soft: #262B31; --code-bg: #262A30;
+    --sub-bg: #253442; --sub-fg: #A9C6DE; --sub-dot: #6F9CC4;
+    --script-bg: #22362E; --script-fg: #93C6AF; --script-dot: #5FA98B;
+    --human-bg: #3A3222; --human-fg: #D6B87A; --human-dot: #C99A45;
+    --main-bg: #2A2D31; --main-fg: #BDB9B1; --main-dot: #8B877E;
+    --ext-bg: #3D2622; --ext-fg: #E0A498;
+    --flash: #4A3F1C;
   }
 }
-:root[data-theme="dark"] {
-  --bg: #15181C; --surface: #1C2025; --ink: #E9E7E1; --muted: #9A968E;
-  --accent: #85AACB; --accent-ink: #A9C6DE; --border: #2E333A; --border-soft: #262B31;
-  --code-bg: #262A30;
-  --team-bg: #253442; --team-fg: #A9C6DE;
-  --verify-bg: #22362E; --verify-fg: #93C6AF;
-  --router-bg: #3A3222; --router-fg: #D6B87A;
-  --solo-bg: #2A2D31; --solo-fg: #B3AFA7;
-  --none-fg: #7A766E;
-}
-:root[data-theme="light"] {
-  --bg: #FBFAF7; --surface: #FFFFFF; --ink: #23282E; --muted: #6E6A63;
-  --accent: #31597F; --accent-ink: #274763; --border: #E5E1D8; --border-soft: #EEEBE3;
-  --code-bg: #F1EEE6;
-  --team-bg: #E3EBF3; --team-fg: #274763;
-  --verify-bg: #E2EFEA; --verify-fg: #245C48;
-  --router-bg: #F3EBDD; --router-fg: #7A5A24;
-  --solo-bg: #ECEAE4; --solo-fg: #5A564E;
-  --none-fg: #8B877E;
-}
+/* an explicit dark choice applies on screen only, so a printout stays dark-on-white */
+@media screen { :root[data-theme="dark"] {
+  --bg: #15181C; --surface: #1C2025; --sunken: #191C21;
+  --ink: #E9E7E1; --muted: #A09C94; --faint: #6F6B64;
+  --accent: #85AACB; --accent-ink: #A9C6DE;
+  --border: #2E333A; --border-soft: #262B31; --code-bg: #262A30;
+  --sub-bg: #253442; --sub-fg: #A9C6DE; --sub-dot: #6F9CC4;
+  --script-bg: #22362E; --script-fg: #93C6AF; --script-dot: #5FA98B;
+  --human-bg: #3A3222; --human-fg: #D6B87A; --human-dot: #C99A45;
+  --main-bg: #2A2D31; --main-fg: #BDB9B1; --main-dot: #8B877E;
+  --ext-bg: #3D2622; --ext-fg: #E0A498;
+  --flash: #4A3F1C;
+} }
 
-@media (prefers-reduced-motion: no-preference) {
-  html { scroll-behavior: smooth; }
-}
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+* { box-sizing: border-box; }
 body {
-  background: var(--bg);
-  color: var(--ink);
+  background: var(--bg); color: var(--ink);
   font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP", sans-serif;
-  font-size: 14px;
-  line-height: 1.75;
-  margin: 0;
+  font-size: 14px; line-height: 1.75; margin: 0;
+  -webkit-text-size-adjust: 100%;
 }
-.wrap { max-width: 1080px; margin: 0 auto; padding: 48px 28px 96px; }
+button { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 44px 28px 96px; }
 
-header.site { border-bottom: 1px solid var(--border); padding-bottom: 28px; margin-bottom: 12px; }
-.eyebrow {
-  font-size: 11px; letter-spacing: .18em; text-transform: uppercase;
-  color: var(--accent); font-weight: 600; margin: 0 0 10px;
+/* ---------- header ---------- */
+header.site { padding-bottom: 22px; }
+.site-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+.eyebrow { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--accent); font-weight: 600; margin: 0; }
+.theme {
+  border: 1px solid var(--border); background: transparent; color: var(--muted);
+  font-size: 11.5px; border-radius: 999px; padding: 2px 11px; cursor: pointer; white-space: nowrap;
 }
+.theme:hover { color: var(--ink); border-color: var(--faint); }
 h1 {
   font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
-  font-size: 30px; font-weight: 600; line-height: 1.35;
-  margin: 0 0 10px; text-wrap: balance;
+  font-size: 30px; font-weight: 600; line-height: 1.35; margin: 0 0 10px; text-wrap: balance;
 }
-.lede { color: var(--muted); max-width: 46em; margin: 0; word-break: auto-phrase; text-wrap: pretty; }
-.counts { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 18px; font-size: 12.5px; color: var(--muted); }
+.lede { color: var(--muted); max-width: 48em; margin: 0; word-break: auto-phrase; text-wrap: pretty; }
+.counts { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 16px; font-size: 12.5px; color: var(--muted); }
 .counts strong { color: var(--ink); font-variant-numeric: tabular-nums; font-weight: 600; }
+.counts .total { color: var(--ink); }
 
-nav.toc {
-  display: flex; flex-wrap: wrap; gap: 6px 14px;
-  padding: 14px 0 22px; border-bottom: 1px solid var(--border-soft);
-  font-size: 12.5px;
+/* ---------- ask bar ---------- */
+.ask {
+  position: sticky; top: 0; z-index: 20;
+  margin: 0 -28px; padding: 10px 28px;
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
 }
+.ask-in { position: relative; flex: 1 1 300px; min-width: 0; }
+.ask-in input {
+  width: 100%; font: inherit; font-size: 14.5px; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  padding: 8px 40px 8px 12px; outline: none; -webkit-appearance: none; appearance: none;
+}
+.ask-in input::placeholder { color: var(--faint); }
+.ask-in input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.ask-in kbd {
+  position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+  font: 11px ui-monospace, "SF Mono", Menlo, monospace; color: var(--faint);
+  border: 1px solid var(--border); border-radius: 4px; padding: 0 6px; line-height: 18px; pointer-events: none;
+}
+.lens { display: flex; flex-wrap: wrap; gap: 6px; }
+.lz {
+  border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+  border-radius: 999px; padding: 3px 11px; font-size: 12px; cursor: pointer; white-space: nowrap; line-height: 1.6;
+}
+.lz:hover { color: var(--ink); border-color: var(--faint); }
+.lz[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+.try { margin: 12px 0 0; font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+.try button {
+  border: none; background: var(--code-bg); border-radius: 4px; padding: 1px 9px; cursor: pointer; font-size: 12.5px; color: var(--ink);
+}
+.try button:hover { background: var(--sub-bg); color: var(--sub-fg); }
+
+/* ---------- toc ---------- */
+nav.toc { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 14px 0 4px; font-size: 12.5px; }
 nav.toc a { color: var(--accent-ink); text-decoration: none; border-bottom: 1px dotted var(--border); padding-bottom: 1px; }
+nav.toc a.sub { display: none; }
 nav.toc a:hover, nav.toc a:focus-visible { border-bottom-color: var(--accent); }
 nav.toc a.active { border-bottom: 2px solid var(--accent); font-weight: 600; }
 
-.legend { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 22px 0 6px; font-size: 12px; color: var(--muted); }
-.legend .lgl { font-weight: 600; color: var(--ink); margin-right: 2px; }
-
-section { margin-top: 46px; scroll-margin-top: 16px; }
+/* ---------- sections ---------- */
+section { margin-top: 44px; scroll-margin-top: var(--stick, 76px); }
 h2 {
   font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
-  font-size: 20px; font-weight: 600; margin: 0 0 4px;
-  padding-left: 12px; border-left: 3px solid var(--accent);
-  line-height: 1.4;
+  font-size: 20px; font-weight: 600; margin: 0 0 4px; padding-left: 12px;
+  border-left: 3px solid var(--accent); line-height: 1.4;
 }
-.secnote { color: var(--muted); font-size: 12.5px; margin: 4px 0 14px; max-width: 60em; }
+.secnote { color: var(--muted); font-size: 12.5px; margin: 4px 0 16px; max-width: 62em; word-break: auto-phrase; }
+h3.grp-h { font-size: 14px; font-weight: 600; margin: 30px 0 2px; scroll-margin-top: var(--stick, 76px); display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+h3.grp-h .n { font-size: 11.5px; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.grp-note { color: var(--muted); font-size: 12.5px; margin: 0 0 12px; max-width: 62em; }
 
-.tblwrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
-table { border-collapse: collapse; width: 100%; min-width: 860px; }
-th {
-  text-align: left; font-size: 11px; letter-spacing: .1em; font-weight: 600;
-  color: var(--muted); text-transform: uppercase;
-  padding: 10px 14px; border-bottom: 1px solid var(--border);
-  background: var(--surface); white-space: nowrap;
+code, .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+code { font-size: 12px; background: var(--code-bg); padding: 1.5px 6px; border-radius: 4px; }
+
+/* ---------- chips & badges ---------- */
+.badge, .chip {
+  display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 3px;
+  letter-spacing: .03em; white-space: nowrap; line-height: 1.7;
 }
-td {
-  padding: 11px 14px; border-bottom: 1px solid var(--border-soft);
-  vertical-align: top; font-size: 13px;
+.b-team { background: var(--sub-bg); color: var(--sub-fg); }
+.b-verify { background: var(--script-bg); color: var(--script-fg); }
+.b-router { background: var(--human-bg); color: var(--human-fg); }
+.b-solo { background: var(--main-bg); color: var(--main-fg); }
+.b-doc { background: transparent; color: var(--muted); border: 1px dashed var(--border); }
+.chip { font-weight: 500; background: transparent; border: 1px solid var(--border); color: var(--muted); }
+.chip.inv-nl { border-color: var(--script-dot); color: var(--script-fg); }
+.chip.inv-explicit, .chip.inv-named { border-color: var(--human-dot); color: var(--human-fg); }
+.chip.ac-readonly { border-color: var(--script-dot); color: var(--script-fg); }
+.chip.ac-code { border-color: var(--human-dot); color: var(--human-fg); }
+.chip.ac-ext { border-color: var(--ext-fg); color: var(--ext-fg); }
+
+/* skill pill (link to a card) */
+.sk {
+  display: inline-flex; align-items: baseline; gap: 6px; cursor: pointer; text-align: left;
+  border: 1px solid var(--border); background: var(--surface); border-radius: 6px; padding: 2px 9px;
+  font-size: 12px; line-height: 1.6;
 }
+.sk code { background: transparent; padding: 0; font-weight: 600; color: var(--accent-ink); font-size: 12px; }
+.sk:hover { border-color: var(--accent); }
+.sk .cap { color: var(--muted); font-size: 11.5px; }
+
+/* ---------- situations ---------- */
+.sgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 14px; }
+.sit { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px 16px; min-width: 0; }
+.sit h3 { font-size: 14.5px; margin: 0 0 2px; font-weight: 600; }
+.sit .lead { color: var(--muted); font-size: 12.5px; margin: 0 0 12px; }
+.flow { display: flex; flex-wrap: wrap; align-items: center; row-gap: 8px; }
+.fseg { display: flex; align-items: center; min-width: 0; }
+.fstep { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.fstep .when { font-size: 10.5px; color: var(--muted); letter-spacing: .04em; margin-bottom: -2px; }
+.fnode { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.fnode .sk { align-self: flex-start; }
+.fnode .cap { font-size: 11px; color: var(--muted); line-height: 1.5; }
+.fx {
+  display: inline-block; align-self: flex-start; font-size: 12px; padding: 2px 9px; border-radius: 6px; line-height: 1.6;
+  border: 1px dashed var(--faint); color: var(--muted);
+}
+.fx.out { border-style: solid; border-color: var(--border); background: var(--sunken); color: var(--ink); }
+.fx.human { border-style: solid; border-color: var(--human-dot); background: var(--human-bg); color: var(--human-fg); }
+.far { flex: 0 0 24px; text-align: center; color: var(--faint); font-size: 13px; }
+.far::before { content: "→"; }
+
+/* ---------- skill cards ---------- */
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 6px 0 4px; font-size: 12px; color: var(--muted); }
+.legend .lgl { font-weight: 600; color: var(--ink); }
+.legend .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: baseline; }
+.legend .gatekey { display: inline-block; width: 14px; height: 10px; border: 1px solid var(--human-dot); box-shadow: inset 3px 0 0 var(--human-dot); border-radius: 2px; margin-right: 6px; }
+.legend .condkey { display: inline-block; width: 14px; height: 10px; border: 1px dashed var(--faint); border-radius: 2px; margin-right: 6px; }
+
+.cards { display: grid; gap: 14px; }
+.card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px 20px 16px;
+  scroll-margin-top: var(--stick, 76px); min-width: 0;
+}
+.card.flash, tr.flash td { animation: flash 1.2s ease-out; }
+@keyframes flash { 0%, 40% { background-color: var(--flash); } }
+.card-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.card-n { font: 600 16px ui-monospace, "SF Mono", Menlo, monospace; margin: 0 6px 0 0; letter-spacing: -.01em; }
+.card-one { margin: 4px 0 10px; font-size: 14px; }
+.cmd { display: flex; align-items: flex-start; gap: 8px; background: var(--code-bg); border-radius: 6px; padding: 7px 8px 7px 12px; }
+.cmd code { background: transparent; padding: 0; font-size: 12.5px; line-height: 1.7; flex: 1; min-width: 0; word-break: break-word; }
+.cmd code b { font-weight: 600; }
+.cmd code .arg { color: var(--muted); }
+.cmd.nocmd { color: var(--muted); font-size: 12.5px; padding: 7px 12px; }
+.copy {
+  flex: none; border: 1px solid var(--border); background: var(--surface); border-radius: 5px; cursor: pointer;
+  font-size: 11px; padding: 1px 9px; color: var(--muted); line-height: 1.7; min-width: 58px;
+}
+.copy:hover { color: var(--ink); border-color: var(--faint); }
+.copy.done { color: var(--script-fg); border-color: var(--script-dot); }
+.say { margin: 8px 0 0; font-size: 13px; }
+.say .l { font-size: 10.5px; letter-spacing: .08em; color: var(--muted); font-weight: 600; margin-right: 8px; }
+.say .ph { white-space: nowrap; }
+.say .warn { color: var(--muted); font-size: 12.5px; }
+.say.off { color: var(--human-fg); }
+
+.pipe-l { font-size: 10.5px; letter-spacing: .08em; color: var(--muted); font-weight: 600; margin: 14px 0 6px; }
+.pipe { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: stretch; row-gap: 8px; }
+.seg { display: flex; align-items: stretch; min-width: 0; }
+.st {
+  border: 1px solid var(--border); border-radius: 6px; background: var(--bg); padding: 6px 8px 8px;
+  min-width: 104px; max-width: 228px; display: flex; flex-direction: column; gap: 5px;
+}
+.st.cond { border-style: dashed; border-color: var(--faint); }
+.st.gate { border-color: var(--human-dot); box-shadow: inset 3px 0 0 var(--human-dot); padding-left: 10px; }
+.st-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 10.5px; letter-spacing: .05em; color: var(--muted); font-weight: 600; line-height: 1.5; }
+.st-h .m { color: var(--sub-fg); white-space: nowrap; }
+.acs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.ac { font-size: 12px; line-height: 1.45; padding: 3px 7px 3px 17px; border-radius: 4px; position: relative; }
+.ac::before { content: ""; position: absolute; left: 6px; top: .68em; width: 6px; height: 6px; border-radius: 50%; }
+.ac b { font-weight: 600; }
+.ac .r { display: block; font-size: 11.5px; opacity: .85; }
+.k-main { background: var(--main-bg); color: var(--main-fg); } .k-main::before { background: var(--main-dot); }
+.k-sub { background: var(--sub-bg); color: var(--sub-fg); } .k-sub::before { background: var(--sub-dot); }
+.k-script { background: var(--script-bg); color: var(--script-fg); } .k-script::before { background: var(--script-dot); }
+.k-human { background: var(--human-bg); color: var(--human-fg); } .k-human::before { background: var(--human-dot); }
+.k-skill { background: transparent; border: 1px solid var(--border); padding-left: 7px; }
+.k-skill::before { display: none; }
+.k-skill button { all: unset; cursor: pointer; font: 600 12px ui-monospace, "SF Mono", Menlo, monospace; color: var(--accent-ink); }
+.k-skill button:hover { text-decoration: underline; }
+.k-skill button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tgs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; }
+.tg { font-size: 10.5px; line-height: 1.6; color: var(--muted); }
+.tg-gate { color: var(--human-fg); font-weight: 600; }
+.st-note { font-size: 11px; color: var(--muted); line-height: 1.5; }
+.ar { flex: 0 0 22px; display: flex; align-items: center; justify-content: center; color: var(--faint); font-size: 13px; }
+.ar::before { content: "→"; }
+
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 10px 24px; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--border-soft); }
+.facts > div { min-width: 0; }
+.facts dt { font-size: 10.5px; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+.facts dd { margin: 1px 0 0; font-size: 12.5px; line-height: 1.7; }
+.facts dd .chip { margin-right: 4px; }
+.facts dd .sk { margin: 2px 4px 2px 0; }
+.facts dd .nx { display: block; }
+.facts dd .nx + .nx { margin-top: 2px; }
+.pt { margin: 12px 0 0; font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 5px 6px; align-items: center; }
+.pt .l { font-size: 10.5px; letter-spacing: .08em; font-weight: 600; margin-right: 4px; }
+.pchip { border: none; background: var(--sunken); color: var(--accent-ink); border-radius: 999px; padding: 1px 10px; font-size: 11.5px; cursor: pointer; line-height: 1.7; }
+.pchip:hover { background: var(--sub-bg); }
+details.more { margin-top: 12px; border-top: 1px solid var(--border-soft); padding-top: 8px; }
+details.more summary { cursor: pointer; font-size: 12px; color: var(--accent-ink); list-style: none; }
+details.more summary::-webkit-details-marker { display: none; }
+details.more summary::before { content: "＋ "; }
+details.more[open] summary::before { content: "－ "; }
+.more-b { font-size: 12.5px; color: var(--ink); margin-top: 8px; display: grid; gap: 10px; }
+.more-b h5 { font-size: 10.5px; letter-spacing: .08em; color: var(--muted); font-weight: 600; margin: 0 0 2px; }
+.more-b ul { margin: 0; padding-left: 1.3em; }
+.more-b li { margin-bottom: 2px; }
+.more-b p { margin: 0; }
+
+/* ---------- patterns ---------- */
+.pgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; }
+.pcard { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; scroll-margin-top: var(--stick, 76px); min-width: 0; }
+.pcard h3 { font-size: 14.5px; margin: 0; font-weight: 600; }
+.pcard p { margin: 0; font-size: 12.5px; }
+.pcard .why { color: var(--muted); }
+.pcard .who { margin-top: auto; padding-top: 6px; display: flex; flex-wrap: wrap; gap: 5px; }
+.pcard .only { align-self: flex-start; border: none; background: none; padding: 0; color: var(--accent-ink); font-size: 12px; cursor: pointer; text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
+.pcard .only:hover { text-decoration-color: var(--accent); }
+
+/* ---------- provided table ---------- */
+.tblwrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 760px; }
+th.col { text-align: left; font-size: 11px; letter-spacing: .1em; font-weight: 600; color: var(--muted); padding: 9px 14px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+td { padding: 9px 14px; border-bottom: 1px solid var(--border-soft); vertical-align: top; font-size: 13px; }
 tr:last-child td { border-bottom: none; }
-td.skill { font-weight: 600; white-space: nowrap; }
-td.skill .ns { display: block; font-weight: 400; font-size: 11px; color: var(--muted); }
-td.skill.multi { white-space: normal; max-width: 190px; min-width: 150px; line-height: 1.6; }
-td.skill.multi .list { display: block; font-weight: 500; font-size: 12px; margin-top: 2px; }
-code {
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
-  font-size: 12px; background: var(--code-bg);
-  padding: 1.5px 6px; border-radius: 4px; white-space: nowrap;
-}
-td.slash { max-width: 250px; }
-td.slash code { white-space: normal; word-break: break-word; display: inline-block; line-height: 1.6; }
-td.nl { color: var(--ink); min-width: 210px; }
-td.nl .warn { color: var(--muted); font-size: 12px; display: block; }
-td.team { min-width: 200px; }
+tr.grow th { text-align: left; background: var(--sunken); padding: 8px 14px; font-size: 12.5px; font-weight: 600; border-bottom: 1px solid var(--border); scroll-margin-top: var(--stick, 76px); }
+tr.grow th .n { color: var(--muted); font-weight: 400; margin-left: 6px; font-variant-numeric: tabular-nums; }
+tr.grow th .gn { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+tr[data-id] { scroll-margin-top: var(--stick, 76px); }
+td.skill { font: 600 12.5px ui-monospace, "SF Mono", Menlo, monospace; white-space: nowrap; }
+td.inv { white-space: nowrap; }
+td.inv code { white-space: normal; word-break: break-word; }
+td.inv .auto { color: var(--muted); font-size: 12px; }
+td.nl { min-width: 200px; }
+td.nl .warn { color: var(--muted); font-size: 12px; }
+td.what .badge { margin-right: 6px; }
+td.what { min-width: 240px; }
 
-.badge {
-  display: inline-block; font-size: 11px; font-weight: 600;
-  padding: 1px 8px; border-radius: 3px; margin-bottom: 4px;
-  letter-spacing: .04em; white-space: nowrap;
-}
-.b-team { background: var(--team-bg); color: var(--team-fg); }
-.b-verify { background: var(--verify-bg); color: var(--verify-fg); }
-.b-router { background: var(--router-bg); color: var(--router-fg); }
-.b-solo { background: var(--solo-bg); color: var(--solo-fg); }
-.b-none { background: transparent; color: var(--none-fg); border: 1px dashed var(--border); }
-.team-desc { display: block; font-size: 12px; color: var(--muted); line-height: 1.65; }
+/* ---------- results ---------- */
+.answer { background: var(--surface); border: 1px solid var(--accent); border-radius: 8px; padding: 12px 16px; margin: 0 0 16px; font-size: 13.5px; }
+.answer .q { color: var(--muted); font-size: 12px; display: block; }
+.answer code { font-size: 13px; font-weight: 600; }
+.rhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin: 0 0 14px; }
+.rhead .cnt { font-size: 12.5px; color: var(--muted); }
+.rhead .clear { border: none; background: none; padding: 0; color: var(--accent-ink); cursor: pointer; font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; }
+.empty { color: var(--muted); padding: 28px 0; }
+#results .tblwrap { margin-top: 18px; }
 
-.footnote { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12.5px; max-width: 60em; }
-.footnote ul { margin: 8px 0 0; padding-left: 1.3em; }
-.footnote li { margin-bottom: 4px; }
+/* ---------- about ---------- */
+.about { display: grid; gap: 22px; color: var(--muted); font-size: 12.5px; max-width: 64em; }
+.about h3 { font-size: 13px; color: var(--ink); margin: 0 0 4px; font-weight: 600; }
+.about ul { margin: 4px 0 0; padding-left: 1.3em; }
+.about li { margin-bottom: 4px; }
+.about .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.about .btns .copy { font-size: 12px; padding: 3px 12px; }
 
-a:focus-visible, code:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+noscript p { background: var(--human-bg); color: var(--human-fg); padding: 12px 16px; border-radius: 8px; }
 
-/* Fixed sidebar TOC on wide viewports */
+/* ---------- wide: sidebar toc ---------- */
 @media (min-width: 1200px) {
-  .wrap { max-width: 1340px; display: grid; grid-template-columns: 216px minmax(0, 1fr); column-gap: 36px; }
-  header.site { grid-column: 1 / -1; }
+  .wrap { max-width: 1340px; display: grid; grid-template-columns: 200px minmax(0, 1fr); column-gap: 36px; }
+  header.site, .ask { grid-column: 1 / -1; }
   nav.toc {
-    grid-column: 1;
-    align-self: start;
-    display: block;
-    position: sticky;
-    top: 20px;
-    max-height: calc(100vh - 40px);
-    overflow-y: auto;
-    padding: 22px 0 8px;
-    border-bottom: none;
+    grid-column: 1; grid-row: 3 / span 2; align-self: start; display: block; position: sticky; top: var(--stick, 76px);
+    max-height: calc(100vh - var(--stick, 76px) - 20px); overflow-y: auto; padding: 22px 0 8px;
   }
-  nav.toc a {
-    display: block;
-    padding: 5px 12px;
-    color: var(--muted);
-    border-bottom: none;
-    border-left: 2px solid var(--border-soft);
-    line-height: 1.55;
-  }
-  nav.toc a:hover, nav.toc a:focus-visible {
-    color: var(--accent-ink);
-    border-bottom: none;
-    border-left-color: var(--accent);
-  }
-  nav.toc a.active {
-    color: var(--accent-ink);
-    border-bottom: none;
-    border-left-color: var(--accent);
-    background: var(--code-bg);
-    font-weight: 600;
-  }
-  main.content { grid-column: 2; min-width: 0; }
+  nav.toc a { display: block; padding: 4px 12px; color: var(--muted); border-bottom: none; border-left: 2px solid var(--border-soft); line-height: 1.55; }
+  nav.toc a.sub { display: block; padding-left: 24px; font-size: 12px; }
+  nav.toc a:hover, nav.toc a:focus-visible { color: var(--accent-ink); border-bottom: none; border-left-color: var(--accent); }
+  nav.toc a.active { color: var(--accent-ink); border-bottom: none; border-left-color: var(--accent); background: var(--code-bg); font-weight: 600; }
+  .try, main.content { grid-column: 2; min-width: 0; }
+  body.filtering nav.toc { opacity: .35; pointer-events: none; }
+}
+/* ---------- narrow ---------- */
+@media (max-width: 640px) {
+  .wrap { padding: 28px 16px 72px; }
+  .ask { margin: 0 -16px; padding: 8px 16px; }
+  h1 { font-size: 24px; }
+  .lens { flex-wrap: nowrap; overflow-x: auto; width: 100%; padding-bottom: 2px; scrollbar-width: none; }
+  .ask-in kbd { display: none; }
+  .say .ph { white-space: normal; }
+  .card { padding: 14px 14px; }
+  .pipe, .seg { flex-direction: column; }
+  .st { max-width: none; }
+  table { min-width: 0; }
+  table, tbody, tr, td, tr.grow th { display: block; }
+  th.col { display: none; }
+  tr[data-id] { padding: 10px 14px; border-bottom: 1px solid var(--border-soft); }
+  tr[data-id]:last-child { border-bottom: none; }
+  td { padding: 0; border-bottom: none; }
+  td + td { margin-top: 3px; }
+  td.skill, td.inv { white-space: normal; }
+  td.nl, td.what { min-width: 0; }
+  .ar { flex-basis: 18px; }
+  .ar::before { content: "↓"; }
+}
+@media print {
+  .ask, nav.toc, .copy, .theme, .try, .pcard .only { display: none !important; }
+  .wrap { display: block; max-width: none; padding: 0; }
+  .card, .sit, .pcard { break-inside: avoid; }
+  body { font-size: 11.5px; }
 }
 </style>
-
+</head>
+<body>
 <div class="wrap">
 <header class="site">
-  <p class="eyebrow">Claude Code — 業務 iOS アプリ開発環境の実例</p>
-  <h1>スキルカタログ:呼び出し方とエージェント構成</h1>
-  <p class="lede">ある業務 iOS アプリ開発リポジトリで実際に運用しているスキル構成の一覧。プロジェクト・グローバル・プラグイン由来の全スキルを、スラッシュ形式/自然言語での依頼例/内部の AI エージェントチーム構成とあわせて整理したリファレンス(2026年12月時点)。社名・アプリ名などの固有情報は一般化している。</p>
-  <div class="counts">
-    <span>プロジェクト <strong>14</strong></span>
-    <span>グローバル <strong>8</strong></span>
-    <span>anthropic-skills <strong>16</strong></span>
-    <span>プラグイン <strong>14</strong></span>
-    <span>ハーネス組み込み <strong>19</strong></span>
+  <div class="site-top">
+    <p class="eyebrow">Claude Code — 業務 iOS アプリ開発環境の実例</p>
+    <button class="theme" id="theme" type="button" aria-label="配色を切り替える">配色: 自動</button>
   </div>
+  <h1>スキルカタログ:状況別の入口とエージェント構成</h1>
+  <p class="lede" id="lede"></p>
+  <div class="counts" id="counts"></div>
 </header>
 
-<nav class="toc">
-  <a href="#project">1. プロジェクト</a>
-  <a href="#global">2. グローバル</a>
-  <a href="#personal">3. anthropic-skills</a>
-  <a href="#slack">4. Slack</a>
-  <a href="#iosdev">5. 開発</a>
-  <a href="#builtin">6. ハーネス組み込み</a>
-</nav>
+<div class="ask" role="search">
+  <div class="ask-in">
+    <input id="q" type="search" autocomplete="off" spellcheck="false" aria-label="やりたいことから探す" placeholder="やりたいことを書く(例: この差分をレビューして)">
+    <kbd aria-hidden="true">/</kbd>
+  </div>
+  <div class="lens" id="lens" role="group" aria-label="絞り込み"></div>
+</div>
+<p class="try" id="try"></p>
+
+<nav class="toc" id="toc" aria-label="目次"></nav>
 
 <main class="content">
-<div class="legend">
-  <span class="lgl">チーム構成の凡例:</span>
-  <span class="badge b-team">チーム</span><span>複数サブエージェントを並列/直列に起動</span>
-  <span class="badge b-verify">単独+検証</span><span>本体1名+独立の検証/校閲役</span>
-  <span class="badge b-router">ルーター</span><span>自身は判定のみで他スキルに委譲</span>
-  <span class="badge b-solo">単独</span><span>メインエージェント1名で完結</span>
-  <span class="badge b-none">エージェントなし</span><span>参照ドキュメント/単体起動しない</span>
-</div>
-
-<section id="project">
-  <h2>1. プロジェクトスキル(.claude/skills/)</h2>
-  <p class="secnote">リポジトリ専用の自作スキル。レビュー依頼は運用ルール上 /review-smart に一本化しており、review-and-fix / review-team-and-fix / review-adversarial の直接使用は名指し時のみ。</p>
-  <div class="tblwrap"><table>
-    <tr><th>スキル</th><th>スラッシュ形式</th><th>自然言語での依頼例</th><th>AIエージェントチーム構成</th></tr>
-    <tr>
-      <td class="skill">review-smart</td>
-      <td class="slash"><code>/review-smart [commit-range | commit-hash | branch] [--base &lt;branch&gt;] [--normal | --team | --dry-run]</code></td>
-      <td class="nl">「レビューして」「feature/xxx をレビューして」— レビュー依頼はこの言い方だけで起動</td>
-      <td class="team"><span class="badge b-router">ルーター</span><span class="team-desc">自身はルーティング判定とリスク階層(低・中・高)の判定のみ。review-and-fix(通常)か review-team-and-fix(チーム版)へ委譲し、高リスク差分(認証・課金・データ削除・同期・移行・非同期・クラッシュ修正・セキュリティ等)には敵対的レビュー3体を委譲先の工程に注入</span></td>
-    </tr>
-    <tr>
-      <td class="skill">review-and-fix</td>
-      <td class="slash"><code>/review-and-fix &lt;commit-range | branch&gt; [--base &lt;branch&gt;]</code></td>
-      <td class="nl">「review-and-fix で feature/xxx を見て」<span class="warn">※ スキル名を明示したときのみ直接起動</span></td>
-      <td class="team"><span class="badge b-verify">単独+検証2種</span><span class="team-desc">単独レビュアー(オーケストレーター本体)がレビュー・修正・成果物作成まで実施+独立サブエージェント2名(成果物の<em>読者視点レビュー</em>1名、終了時の振り返り(Retrospective)1名)。review-smart 経由で高リスク判定の場合はレビュー後に敵対的レビュー3体(読み取り専用)が注入される</span></td>
-    </tr>
-    <tr>
-      <td class="skill">review-team-and-fix</td>
-      <td class="slash"><code>/review-team-and-fix &lt;commit-range | branch&gt; [--base &lt;branch&gt;]</code></td>
-      <td class="nl">「レビューワーチームで feature/xxx をレビューして」<span class="warn">※ 名指し時のみ</span></td>
-      <td class="team"><span class="badge b-team">チーム(10役)</span><span class="team-desc">Reviewer A〜F を並列起動(A: 要件・受け入れ条件/B: クラッシュ・メモリ・非同期/C: iOS互換性・UI・a11y/D: 外部依存・Context7/E: 既存影響・設計・テスタビリティ/F: エラー処理・ビルド・運用)→ Aggregator が統合 → Self-Critique が独立検証 → 本体が修正・成果物作成 → <em>読者視点レビュー</em>が成果物を検証 → 振り返り。review-smart 経由で高リスク判定の場合は Self-Critique 後に敵対的レビュー3体(読み取り専用)が注入される</span></td>
-    </tr>
-    <tr>
-      <td class="skill">review-adversarial</td>
-      <td class="slash"><code>/review-adversarial &lt;commit-range | commit-hash | branch&gt; [--base &lt;branch&gt;]</code></td>
-      <td class="nl">「敵対的レビューだけかけて」「この差分の破綻シナリオを探して」<span class="warn">※ 敵対的レビューを明示したときのみ。review-smart 経由の高リスク差分では同じ工程が自動注入されるため、このスキルは起動しない</span></td>
-      <td class="team"><span class="badge b-team">チーム(3役+検証2種)</span><span class="team-desc">読み取り専用の敵対的レビュアー3体を並列起動(1: 要件・仕様破綻/2: 異常系・境界値・非同期・クラッシュ/3: セキュリティ・認証・データ破損・機密情報)→ 本体が統合・根拠の弱い指摘を除外 → Blocking(重大/高)が残る場合のみ既存の修正フローへ差し戻し → 成果物を<em>読者視点レビュー</em>が検証 → 振り返り</span></td>
-    </tr>
-    <tr>
-      <td class="skill">review-shared</td>
-      <td class="slash">(直接起動しない)</td>
-      <td class="nl">起動しない。直接依頼すると該当レビュースキルを案内</td>
-      <td class="team"><span class="badge b-none">エージェントなし</span><span class="team-desc">レビュー4スキルが参照する共通手順集。敵対的レビュー共通工程(adversarial.md)と、成果物の様式・作成後の2層検証(deliverables.md)を含む。<em>2層検証</em>= 層1: 形式ルールの機械チェック(ID連番・用語集カバレッジ・曖昧表現/相対比較の残存等)、層2: 読者視点レビュー。層2は<strong>チケット・コード差分・レビュー結果を渡さず成果物ファイルだけを読ませる</strong>ことで、外部読者(テスト会社のテスト設計者)の前提知識ゼロの状態を再現し、作成者側では気づけない欠落を検出する</span></td>
-    </tr>
-    <tr>
-      <td class="skill">crashlytics-daily</td>
-      <td class="slash"><code>/crashlytics-daily</code></td>
-      <td class="nl">「今日のクラッシュ監視をやって」「過去24時間のクラッシュ状況を確認して」</td>
-      <td class="team"><span class="badge b-solo">単独</span><span class="team-desc">Firebase MCP でデータ取得〜分類〜レポート保存まで1名で完結</span></td>
-    </tr>
-    <tr>
-      <td class="skill">crashlytics-report</td>
-      <td class="slash"><code>/crashlytics-report &lt;期間&gt;</code></td>
-      <td class="nl">「6月分のクラッシュレポートを作って」「5/1〜5/31 の Top10 とクラッシュフリー率をまとめて」</td>
-      <td class="team"><span class="badge b-solo">単独</span></td>
-    </tr>
-    <tr>
-      <td class="skill">crashlytics-analyze</td>
-      <td class="slash"><code>/crashlytics-analyze &lt;issue-id&gt;</code></td>
-      <td class="nl">「この Crashlytics issue を詳しく分析して」「issue xxx の根本原因を調べて」</td>
-      <td class="team"><span class="badge b-solo">単独</span><span class="team-desc">直接原因・根本原因・再現条件・影響範囲を1名で分析</span></td>
-    </tr>
-    <tr>
-      <td class="skill">crashlytics-fix</td>
-      <td class="slash"><code>/crashlytics-fix &lt;issue-id&gt;</code></td>
-      <td class="nl">「issue xxx の分析結果をもとに修正して」「このクラッシュを直してテストも書いて」</td>
-      <td class="team"><span class="badge b-solo">単独</span><span class="team-desc">最小スコープ修正+ユニットテスト適用</span></td>
-    </tr>
-    <tr>
-      <td class="skill">crashlytics-weekly</td>
-      <td class="slash"><code>/crashlytics-weekly [ios | android | both]</code>(省略時 both)</td>
-      <td class="nl">「週次のクラッシュレポートを作って」「定例のクラッシュレポートの pptx を作って」「iOS だけ週次レポートを作って」</td>
-      <td class="team"><span class="badge b-verify">単独+検証(iOSのみ)</span><span class="team-desc">iOS・Android の週次クラッシュレポート(PowerPoint)を、外部のテンプレート手順書を正本として生成(スキル側に手順を複製しない参照方式のため、テンプレート更新にスキル修正が不要)。iOS 側は JSON 生成後に検証2段(決定論スクリプトによる素値との突き合わせ+別モデルのサブエージェントによる文章と数値の整合点検)を通過してから pptx 生成へ進む。Android 側は検証工程なしの単独実行。both 時は Firebase のアクティブプロジェクト切り替えを挟んで iOS → Android の直列実行(片方が失敗しても他方は続行)</span></td>
-    </tr>
-    <tr>
-      <td class="skill">ga-audit</td>
-      <td class="slash"><code>/ga-audit [出力先ディレクトリ(省略可)]</code></td>
-      <td class="nl"><span class="warn">自然言語では起動しない(disable-model-invocation)。明示的に /ga-audit と打ったときのみ</span></td>
-      <td class="team"><span class="badge b-team">チーム(7役)</span><span class="team-desc">アプリの計測実装(Google Analytics / Firebase Analytics)を<em>ローカルのソースコードだけ</em>を根拠に棚卸しする監査スキル(完全読み取り専用・管理画面/MCP/Web検索は不使用、リポジトリは非改変)。専用サブエージェントを段階起動: sdk-scout(分析SDK・ラッパー層・ユーザープロパティ)+ event-cataloger(イベント定義と全呼び出し箇所の<em>機械的列挙のみ</em>・解釈は禁止 → JSON)を並列 → flow-analyst 複数体(担当イベントを明示分割し、意味・トリガー・送信条件・呼び出し経路を並列分析)+ quality-auditor(未使用・重複・命名揺れ・計測漏れ・パラメータ不整合・PII懸念)→ <em>verifier</em>(独立検証)→ business-strategist(ファネル・KPI・セグメント軸への非エンジニア向け翻訳)→ reporter(検索・絞り込み・印刷対応の単一HTMLレポート生成)。verifier は<strong>成果物を見る前に別の grep パターンで一覧を再導出</strong>して突き合わせ、根拠の パス:行番号 を実際に開いて裏取りし、秘密情報・個人情報の混入を機械検査したうえで、修正指示を<em>機械適用可能な JSON</em>で返す(オーケストレーターは判断せず適用のみ)。全記述は 確認済み/推定/改善提案/要確認 の4分類タグ付きで、実データなしに効果・数値を断定しない</span></td>
-    </tr>
-    <tr>
-      <td class="skill">plan-review</td>
-      <td class="slash"><code>/plan-review [企画書パス(md/PDF/pptx/画像・複数可) | Redmineチケット番号]</code></td>
-      <td class="nl">「この企画書に意見書を出して」「チケット #xxxx の企画をレビューして」(テキスト貼り付けも可)</td>
-      <td class="team"><span class="badge b-team">チーム(9役)</span><span class="team-desc">Expert A〜G を並列起動(A: 要件定義/B: 仕様整合性/C: 実装可能性・アーキテクチャ/D: 規模見積もり・フェーズ分割/E: UX・既存導線/F: リスク・審査/G: 法務確認が必要な項目の検知。G は適法・違法の判断はせず、法務確認トリガー一覧と企画書の記述を突き合わせて「法務部門に確認すべきこと」だけを挙げる)→ 本体が統合 → 独立検証役サブエージェント(G の指摘は引用の実在とトリガーの該当を検証)+振り返り</span></td>
-    </tr>
-    <tr>
-      <td class="skill">dev-loop</td>
-      <td class="slash"><code>/dev-loop &lt;Redmineチケット番号&gt;[#note-&lt;コメント番号&gt;] [修正ループ上限回数]</code></td>
-      <td class="nl"><span class="warn">自然言語では起動しない(disable-model-invocation)。明示的に /dev-loop と打ったときのみ</span></td>
-      <td class="team"><span class="badge b-team">チーム(ループ型・ゲート付き)</span><span class="team-desc">オーケストレーターが QAエンジニア役・開発者役(同一コンテキストのロールプレイ)を進行し、<em>設計者とレビューワーは独立サブエージェント</em>として起動。設計者は仕様解釈を「明記/推論/仮定」に全件分類した設計プランを作成し、オーケストレーターが<em>実装前ゲート</em>で判定する。設計・API・データモデル・ユーザー可視の挙動を左右する「仮定」が残る場合はコードを書かせずに人間判断へ回す。ゲート通過後の実装はプラン準拠(解釈に関わる逸脱は停止・軽微な逸脱は逸脱ログへ記録)。レビューNG→開発者へ差し戻す修正ループ(既定2回)を制御。<code>#note-N</code> 指定時は、チケット全体ではなく当該コメントを仕様の一次情報として扱い(チケット本文・他コメントは背景情報)、出力先も別フォルダに分離する</span></td>
-    </tr>
-    <tr>
-      <td class="skill">release-history</td>
-      <td class="slash"><code>/release-history &lt;新タグ&gt; [&lt;前タグ&gt;]</code></td>
-      <td class="nl">「v1.2.3 の変更履歴を README に追記して」「リリースタグをもとに変更履歴を更新して」</td>
-      <td class="team"><span class="badge b-solo">単独</span></td>
-    </tr>
-  </table></div>
-</section>
-
-<section id="global">
-  <h2>2. グローバルスキル(~/.claude/skills/)</h2>
-  <p class="secnote">全プロジェクト共通で使える自作の個人スキル。</p>
-  <div class="tblwrap"><table>
-    <tr><th>スキル</th><th>スラッシュ形式</th><th>自然言語での依頼例</th><th>AIエージェントチーム構成</th></tr>
-    <tr>
-      <td class="skill">agent-ops-weekly</td>
-      <td class="slash"><code>/agent-ops-weekly [--since YYYY-MM-DD]</code></td>
-      <td class="nl">「棚卸しして」「agent-ops レビュー」「週次棚卸し」</td>
-      <td class="team"><span class="badge b-solo">単独</span><span class="team-desc">レビュー系・plan-review・dev-loop・crash-rca の自己改善データ(学習候補・提案カード・Phase)を週次で棚卸しし、昇格・採否をユーザー承認のもとで反映</span></td>
-    </tr>
-    <tr>
-      <td class="skill">competitor-weekly</td>
-      <td class="slash"><code>/competitor-weekly [比較対象レポートのパス]</code>(省略時 latest.md)</td>
-      <td class="nl">「競合レポートを作って」「週次の競合ウォッチを実行して」</td>
-      <td class="team"><span class="badge b-verify">単独+検証</span><span class="team-desc">本体が情報収集〜差分レポート生成。検証(A)決定論スクリプト+検証(B)別モデル点検の二重ゲートを通過後にスライド(pptx)生成へ進む</span></td>
-    </tr>
-    <tr>
-      <td class="skill">qiita-series-editor</td>
-      <td class="slash"><code>/qiita-series-editor</code>(依頼内容は文章で指定)</td>
-      <td class="nl">「シリーズに編入して」「親記事を更新して」「シリーズを監査して」「次に書くべき記事は?」</td>
-      <td class="team"><span class="badge b-verify">単独+検証</span><span class="team-desc">編集長(本体)が編入・監査・相談の3モードを判定。編入モードでは書き込み前に校閲サブエージェント(general-purpose)を必須で起動</span></td>
-    </tr>
-    <tr>
-      <td class="skill">crash-rca</td>
-      <td class="slash"><code>/crash-rca &lt;Redmineチケット番号 | Crashlytics issue URL&gt;</code></td>
-      <td class="nl"><span class="warn">自然言語では起動しない(disable-model-invocation)。明示的に /crash-rca と打ったときのみ</span></td>
-      <td class="team"><span class="badge b-team">チーム(6〜7役・逐次)</span><span class="team-desc">Redmineチケット または Crashlytics issue URL 起点のクラッシュ根本原因調査(iOS・完全読み取り専用)。オーケストレーター本体が専用サブエージェントを逐次起動: ticket-analyst(チケット事実確認・<em>Redmine起点のみ</em>)→ crashlytics-analyst(issue・stack trace分析)→ code-mapper(stack traceとコード照合)→ hypothesis-builder(原因仮説)→ falsifier(独立反証)→ reporter(レポート統合)。Crashlytics URL 起点ではチケット確認を省き、URL から抽出した issue ID(sessionEventKey も活用)の深掘りから開始する。仮説を作る者と反証する者を別エージェントに分離</span></td>
-    </tr>
-    <tr>
-      <td class="skill">hit-radar-weekly</td>
-      <td class="slash"><code>/hit-radar-weekly [YYYY-MM-DD]</code>(省略時 今日)</td>
-      <td class="nl"><span class="warn">自然言語では起動しない(disable-model-invocation)。明示的に /hit-radar-weekly と打ったときのみ</span></td>
-      <td class="team"><span class="badge b-team">チーム(5役)</span><span class="team-desc">自社電子書籍ストアの公開ランキング・商品ページ(既存 Chrome 経由)、Wikimedia の閲覧数、マンガニュースサイトの見出しから、まだ売れ筋ではないが上がり始めた作品と今後のイベントを拾う「ヒット作品予兆」の週次レポート。規約台帳で承認済みの情報源のみ使用し、収集はスクリプトで機械的に行う。オーケストレーター本体が専用サブエージェントを起動: catalyst-analyst(放送・新刊・受賞などの確定イベント)と momentum-investigator(上昇要因の裏取り)を並列 → forecaster(採点可能な予測と販促の打ち手カード)→ falsifier(独立反証。NEEDS_EVIDENCE は 1 回だけ差し戻し)→ reporter(レポート統合)。反証を通った予測だけを予測台帳に登録し、後日のランで機械的に採点する。検証(A)決定論スクリプト+検証(B)別モデル点検を通過後、社内向けスライド(pptx)を生成。予算(サブエージェント 8 回・Web 検索 30 件・自社ページ 50 件)で打ち切る</span></td>
-    </tr>
-    <tr>
-      <td class="skill">ios-bug-triage</td>
-      <td class="slash"><code>/ios-bug-triage &lt;Redmine チケット URL&gt; [--no-publish]</code></td>
-      <td class="nl"><span class="warn">自然言語では起動しない(disable-model-invocation)。明示的に /ios-bug-triage と打ったときのみ</span></td>
-      <td class="team"><span class="badge b-team">チーム(6役・逐次)</span><span class="team-desc">Redmine チケット URL 起点の iOS 不具合調査(表示崩れ・誤動作などクラッシュ以外も対象。リポジトリ読み取り専用・実機未再現)。オーケストレーター本体が Redmine(MCP)と既存ブラウザ(chrome-devtools)でチケット本文・添付画像を取得し、専用サブエージェントを逐次起動: ticket-analyst(事実整理・分類・再現条件の抽出)→ code-investigator(症状から画面・UI 部品・到達経路・変更履歴を特定)→ hypothesis-builder(根本原因仮説)→ falsifier(独立反証)→ fix-planner(修正案の差分スケッチ・影響範囲・回帰テスト計画。適用はしない)→ reporter(レポートと Redmine コメント案)。予算(反復 2・サブエージェント 10 回・60 分)と停止条件 S1〜S6 で打ち切る。ユーザー承認後にのみ既存ブラウザで Redmine にレポート添付とコメント投稿(--no-publish でローカル保存のみ)。crash-rca と同じ Orchestrator 方式で、仮説を作る者と反証する者を分離</span></td>
-    </tr>
-    <tr>
-      <td class="skill">work-intake</td>
-      <td class="slash"><code>/work-intake &lt;SlackメッセージまたはスレッドURL&gt;</code></td>
-      <td class="nl"><span class="warn">自然言語では起動しない(disable-model-invocation)。明示的に /work-intake と打ったときのみ</span></td>
-      <td class="team"><span class="badge b-team">チーム(2〜4役)</span><span class="team-desc">Slack 上の相談・不具合報告・調査依頼の受付窓口(完全読み取り専用)。専用サブエージェントを起動: thread-reader(スレッド収集)→ link-reader(Redmine・GitHub・資料リンクの確認)。判断に必要な場合のみ Explore 最大2体で影響範囲を補足調査。事実・推測・未確認事項・影響範囲・担当領域・チケット化要否を「受付票」に整理し、既存スキル(review-smart / crash-rca / plan-review / dev-loop 等)への推奨コマンド、または該当スキルが無い場合の Redmine 起票文案を提示する。後続スキルは自動起動せず、推奨コマンドの提示まで(Slack 投稿・チケット更新・コード変更もしない)</span></td>
-    </tr>
-    <tr>
-      <td class="skill">yomiyasu</td>
-      <td class="slash"><code>/yomiyasu</code>(対象の文章は依頼文で指定)</td>
-      <td class="nl">「この文章を読みやすくして」「AI っぽさをなくして」「PR 説明文を自然な日本語にして」</td>
-      <td class="team"><span class="badge b-solo">単独</span><span class="team-desc">AI が生成した日本語の推敲(不自然な比喩・曖昧な主述関係・過剰な装飾の修正)。同梱の lint スクリプトで書き直し前後を機械チェックできる。外部公開のスキルを導入したもの</span></td>
-    </tr>
-    <tr>
-      <td class="skill">find-skills</td>
-      <td class="slash"><code>/find-skills</code></td>
-      <td class="nl">「〇〇をするスキルはある?」「△△向けのスキルを探して」</td>
-      <td class="team"><span class="badge b-solo">単独</span><span class="team-desc">公開スキルのエコシステムを Skills CLI(<code>npx skills find</code>)で検索し、導入候補を提示する。外部公開のスキルを導入したもの</span></td>
-    </tr>
-  </table></div>
-</section>
-
-<section id="personal">
-  <h2>3. anthropic-skills(claude.ai 同期・デスクトップアプリ提供)</h2>
-  <p class="secnote">いずれも Anthropic 提供のスキル。claude.ai から同期される 9 種(docs / docx / pdf / pptx / xlsx / skill-creator / google-workspace / morning / import-memory)と、デスクトップアプリが提供する 7 種からなる。全プロジェクトで利用可。</p>
-  <div class="tblwrap"><table>
-    <tr><th>スキル</th><th>スラッシュ形式</th><th>自然言語での依頼例</th><th>AIエージェントチーム構成</th></tr>
-    <tr>
-      <td class="skill">docs</td>
-      <td class="slash">(依頼内容で自動起動)</td>
-      <td class="nl">「仕様書を作って」「この内容を共有用のドキュメントにまとめて」</td>
-      <td class="team"><span class="badge b-solo">単独</span><span class="team-desc">共有・コメントできる Claude Docs のドキュメントを作成・編集する。ファイル形式の指定がない文書作成の既定</span></td>
-    </tr>
-    <tr>
-      <td class="skill multi">docx / xlsx / pptx / pdf</td>
-      <td class="slash">(ファイル形式で自動起動)</td>
-      <td class="nl">「Word でレポート作って」「この Excel に列を足して」「pptx にまとめて」「PDF を結合して」</td>
-      <td class="team"><span class="badge b-solo">単独</span><span class="team-desc">同梱スクリプトの実行が中心</span></td>
-    </tr>
-    <tr>
-      <td class="skill">google-workspace</td>
-      <td class="slash">(依頼内容で自動起動)</td>
-      <td class="nl">「この Google スプレッドシートにタブを足して」「Google ドキュメントを直して」</td>
-      <td class="team"><span class="badge b-solo">単独</span><span class="team-desc">Google ドライブのコネクタで Docs / Sheets / Slides を作成・変更する</span></td>
-    </tr>
-    <tr>
-      <td class="skill">skill-creator</td>
-      <td class="slash"><code>/anthropic-skills:skill-creator</code></td>
-      <td class="nl">「スキルを作って」「このスキルの発動精度を測って」</td>
-      <td class="team"><span class="badge b-solo">単独</span></td>
-    </tr>
-    <tr>
-      <td class="skill">deep-research</td>
-      <td class="slash"><code>/anthropic-skills:deep-research</code></td>
-      <td class="nl">「〇〇について複数の情報源を比較して調査レポートにして」</td>
-      <td class="team"><span class="badge b-team">チーム(可変)</span><span class="team-desc">調査用サブエージェントを起動して情報を集め、引用付きのレポートに統合する</span></td>
-    </tr>
-    <tr>
-      <td class="skill">morning</td>
-      <td class="slash"><code>/anthropic-skills:morning</code></td>
-      <td class="nl">「朝のブリーフを見せて」「平日の朝に定期実行するようにして」</td>
-      <td class="team"><span class="badge b-solo">単独</span></td>
-    </tr>
-    <tr>
-      <td class="skill multi">consolidate-memory / import-memory</td>
-      <td class="slash"><code>/anthropic-skills:consolidate-memory</code> ほか</td>
-      <td class="nl">「メモリを整理して」「他の AI アシスタントのメモリを取り込んで」</td>
-      <td class="team"><span class="badge b-solo">単独</span></td>
-    </tr>
-    <tr>
-      <td class="skill multi">explain-usage / setup-claude</td>
-      <td class="slash"><code>/anthropic-skills:explain-usage</code> ほか</td>
-      <td class="nl">「このセッションのトークンをどこで使ったか説明して」「役割に合うプラグインをセットアップして」</td>
-      <td class="team"><span class="badge b-solo">単独</span></td>
-    </tr>
-    <tr>
-      <td class="skill multi">built-in-browser / chrome-browser / computer-use</td>
-      <td class="slash">(自動参照)</td>
-      <td class="nl">アプリ内ブラウザ・Chrome 拡張・デスクトップ操作を使う前に自動で読み込まれるガイド</td>
-      <td class="team"><span class="badge b-none">エージェントなし</span><span class="team-desc">参照ドキュメント</span></td>
-    </tr>
-  </table></div>
-</section>
-
-<section id="slack">
-  <h2>4. Slack プラグイン</h2>
-  <div class="tblwrap"><table>
-    <tr><th>スキル</th><th>スラッシュ形式</th><th>自然言語での依頼例</th><th>AIエージェントチーム構成</th></tr>
-    <tr>
-      <td class="skill multi">summarize-channel / channel-digest / find-discussions</td>
-      <td class="slash"><code>/slack:summarize-channel</code> ほか</td>
-      <td class="nl">「#dev-team の最近の動きをまとめて」「複数チャンネルのダイジェストを作って」「〇〇の議論を探して」</td>
-      <td class="team"><span class="badge b-solo">単独</span></td>
-    </tr>
-    <tr>
-      <td class="skill">standup / draft-announcement</td>
-      <td class="slash"><code>/slack:standup</code> ほか</td>
-      <td class="nl">「自分の Slack アクティビティから朝会用の報告を作って」「アナウンス文を下書きして」</td>
-      <td class="team"><span class="badge b-solo">単独</span><span class="team-desc">draft-announcement は下書き保存まで(投稿は人間)</span></td>
-    </tr>
-    <tr>
-      <td class="skill multi">block-kit / slack-api / slack-cli / slack-docs / create-slack-app / test-slack-app / slack-messaging / slack-search</td>
-      <td class="slash"><code>/slack:block-kit</code> ほか</td>
-      <td class="nl">Slack アプリ開発者向け:「この Block Kit JSON を直して」「chat.postMessage のスコープは?」「Slack CLI でアプリを作って」等</td>
-      <td class="team"><span class="badge b-solo">単独</span></td>
-    </tr>
-  </table></div>
-</section>
-
-<section id="iosdev">
-  <h2>5. 開発ワークフロー系プラグイン</h2>
-  <p class="secnote">スキルを持たない有効なプラグインとして、swift-lsp(Swift の言語サーバー)、security-guidance(編集時のセキュリティ注意フック)、context7 / firebase(MCP サーバー)も導入している。chrome-devtools-mcp・andrej-karpathy-skills・firebase(firebase-tools 版)はインストール済みだが無効。</p>
-  <div class="tblwrap"><table>
-    <tr><th>スキル</th><th>スラッシュ形式</th><th>自然言語での依頼例</th><th>AIエージェントチーム構成</th></tr>
-    <tr>
-      <td class="skill">feature-dev</td>
-      <td class="slash"><code>/feature-dev:feature-dev</code></td>
-      <td class="nl">「この機能をガイド付きで開発して」</td>
-      <td class="team"><span class="badge b-team">チーム(3職種)</span><span class="team-desc">code-explorer(既存コード調査)→ code-architect(設計ブループリント)→ 実装 → code-reviewer(信頼度フィルタ付きレビュー)を段階的に起動</span></td>
-    </tr>
-  </table></div>
-</section>
-
-<section id="builtin">
-  <h2>6. ハーネス組み込みスキル(Claude Code 本体)</h2>
-  <p class="secnote">Claude Code デスクトップアプリのセッションで確認した一覧。CLI など実行環境によって一部異なる場合がある。</p>
-  <div class="tblwrap"><table>
-    <tr><th>スキル</th><th>スラッシュ形式</th><th>自然言語での依頼例</th><th>AIエージェントチーム構成</th></tr>
-    <tr>
-      <td class="skill">code-review</td>
-      <td class="slash"><code>/code-review [low〜max] [--comment | --fix]</code></td>
-      <td class="nl">「この差分をレビューして」<span class="warn">※ この環境では /review-smart が正。名指し時のみ</span></td>
-      <td class="team"><span class="badge b-team">チーム(可変)</span><span class="team-desc">エフォートに応じて観点別レビュアーを並列起動し、検証パスで確度を確認</span></td>
-    </tr>
-    <tr>
-      <td class="skill multi">security-review / simplify</td>
-      <td class="slash"><code>/security-review</code> ほか</td>
-      <td class="nl">「セキュリティ観点で見て」「変更をシンプルにして」</td>
-      <td class="team"><span class="badge b-solo">単独</span></td>
-    </tr>
-    <tr>
-      <td class="skill">run</td>
-      <td class="slash"><code>/run</code></td>
-      <td class="nl">「この変更が実際に動くか確認して」「アプリを起動してスクショ撮って」</td>
-      <td class="team"><span class="badge b-solo">単独</span><span class="team-desc">アプリを起動・操作して変更の動作を確かめる</span></td>
-    </tr>
-    <tr>
-      <td class="skill">loop / schedule</td>
-      <td class="slash"><code>/loop [間隔] &lt;プロンプト&gt;</code> / <code>/schedule</code></td>
-      <td class="nl">「5分ごとに /foo を実行して」「毎朝これを実行するクラウドエージェントを作って」</td>
-      <td class="team"><span class="badge b-solo">単独(スケジューラ)</span><span class="team-desc">繰り返し/定期実行の登録・自己ペース制御</span></td>
-    </tr>
-    <tr>
-      <td class="skill">ship / steward</td>
-      <td class="slash"><code>/ship</code> / <code>/steward</code></td>
-      <td class="nl"><span class="warn">自然言語では起動しない。ユーザーが /ship・/steward と打ったときのみ</span></td>
-      <td class="team"><span class="badge b-solo">単独(常駐)</span><span class="team-desc">ship はコミット・push・PR 作成・セルフレビューと修正のあと、PR を監視する。steward は既存 PR の監視(CI 失敗・コンフリクト・レビューコメントへの対応)のみ。どちらもマージはしない</span></td>
-    </tr>
-    <tr>
-      <td class="skill multi">update-config / keybindings-help / fewer-permission-prompts</td>
-      <td class="slash"><code>/update-config</code> ほか</td>
-      <td class="nl">「npm コマンドを許可して」「キーバインドを変えたい」「許可プロンプトを減らして」</td>
-      <td class="team"><span class="badge b-solo">単独</span></td>
-    </tr>
-    <tr>
-      <td class="skill multi">dataviz / artifact-design / artifact-diagramming / artifact-capabilities / claude-api / workflow-authoring / plugin-authoring</td>
-      <td class="slash">(自動参照)</td>
-      <td class="nl">チャート作成・アーティファクト作成・Claude API・ワークフロー作成・Claude Code の拡張(mod)作成の作業時に自動で読み込まれるガイド</td>
-      <td class="team"><span class="badge b-none">エージェントなし</span><span class="team-desc">参照ドキュメント</span></td>
-    </tr>
-    <tr>
-      <td class="skill">init</td>
-      <td class="slash"><code>/init</code></td>
-      <td class="nl">「このプロジェクトの CLAUDE.md を初期化して」</td>
-      <td class="team"><span class="badge b-solo">単独</span></td>
-    </tr>
-  </table></div>
-</section>
-
-<div class="footnote">
-  <strong>補足</strong>
-  <ul>
-    <li>公開用に、社名・アプリ名・社内チャンネル名などの固有情報は一般化している。スキル名・構成・使い方は実運用のまま。</li>
-    <li>自然言語での起動は、各スキルの description と依頼文のマッチングで判定されるため、記載の例は代表例。確実に狙ったスキルを起動したい場合はスラッシュ形式が確実。</li>
-    <li>レビュー依頼の入口は運用ルール上 <code>/review-smart</code> が正。各レビュースキル(review-and-fix / review-team-and-fix / review-adversarial)は名指し時のみ直接起動する。</li>
-    <li>「チーム構成」はスキル定義(SKILL.md / orchestrator.md)の記述に基づく。プラグイン製スキルの一部は説明文からの推定を含む。</li>
-    <li>2026年12月に全体を現環境と突き合わせて更新した。外したもの: claude-mem / context-mode / document-skills / app-store-review(組織の許可外プラグインのため削除)、engineering 系・Claude for Legal 系(未導入)、自作の claude.ai 個人スキル(slack-tone-sano / crashlytics-morning-report / humanizer)と setup-cowork(現環境に無い)、ハーネスの review / verify(現環境の一覧に無い)。</li>
-  </ul>
-</div>
+  <noscript><p>このページは埋め込みの JSON(#catalog-data)から描画している。JavaScript を有効にするか、ソース内の JSON を直接参照のこと。</p></noscript>
+  <section id="results" hidden aria-live="polite"></section>
+  <section id="situations"></section>
+  <section id="skills"></section>
+  <section id="patterns"></section>
+  <section id="provided"></section>
+  <section id="about"></section>
 </main>
 </div>
 
+<script type="application/json" id="catalog-data">{
+ "meta": {
+  "schema": 1,
+  "verifiedOn": "2026-12-10",
+  "lede": "ある業務 iOS アプリ開発リポジトリで実際に運用しているスキル構成の一覧。プロジェクトとグローバルに置いた 23 スキルは定義ファイルを読み直し、どの状況でどれを起動するか、起動すると誰が何をするか、どこで人の判断を挟むかを 1 スキル 1 枚に整理した(2026年12月10日時点)。社名・アプリ名などの固有情報は一般化している。",
+  "examples": [
+   "レビューして",
+   "クラッシュの原因を調べたい",
+   "Slack で相談が来た",
+   "週次レポート",
+   "企画書に意見がほしい",
+   "文章を読みやすく"
+  ],
+  "situationsNote": "スキルは置き場所(プロジェクト/グローバル)ではなく、手元に何があるかで選ぶ。入口になるスキルと、その先の受け渡しを状況ごとに並べた。スキル名を押すと個票へ移動する。",
+  "skillsNote": "プロジェクトとグローバルに置いて運用している 23 スキル(自作 21、外部公開スキルの導入 2)。用途ごとに並べ、置き場所はラベルで示した。工程図は、各スキルの定義ファイル(SKILL.md、そこから参照される手順書、専用サブエージェント定義)から起こしている。",
+  "patternsNote": "個々のスキルを読むだけでは見えにくい、複数のスキルに共通する設計。新しいスキルを作るときの部品として使える。",
+  "providedNote": "Anthropic・プラグイン・Claude Code 本体が提供するスキル。この環境で実際に一覧へ出ているものを載せている。",
+  "machineNote": "このページの内容は、ソース内の JSON(script#catalog-data)から描画している。エージェントに読ませる場合は HTML を解釈させるより、この JSON を渡すほうが確実。",
+  "scope": [
+   "プロジェクトのスキル 14 個とグローバルのスキル 9 個について、SKILL.md と、そこから参照される手順ファイル、専用サブエージェント定義(26 個)を読み直して書いた。",
+   "読み取りはサブエージェント 4 体に分担させ、返ってきた抽出結果を本体が定義の原文で確かめ直してからデータにした。",
+   "原文と突き合わせた要所: レビュー系の公開手順と引数、crash-rca・ios-bug-triage・hit-radar-weekly・ga-audit の予算、dev-loop の手順書、週次クラッシュレポートの手順書 2 本。",
+   "提供スキルは、デスクトップアプリのセッションに出ているスキル一覧と説明文で確認した。"
+  ],
+  "changes": [
+   "グローバルのスキル数は 9(前の版の見出しは 8)。",
+   "review-smart の引数に、単一コミットの指定と --normal / --team / --dry-run を追記。",
+   "レビュー系 3 スキルに、ビルド確認(3 回まで)、Slack 通知、チケットへの添付(人の確認を挟まずに送信)、振り返りの工程を追記。",
+   "review-team-and-fix: Self-Critique は本体ではなく独立したサブエージェント。敵対的レビューの統合は Self-Critique のあと。",
+   "review-shared: 用語集の網羅は、機械チェックではなく目視で確かめる項目。",
+   "crash-rca: 入口の分類ゲート(クラッシュと断定できなければ調査しない)、最大 3 反復のループ、予算の値を追記。",
+   "ios-bug-triage: チケットの取得は本体が既存ブラウザで行う。情報不足のときのレポート型、承認の 4 択、送信前のフォーム照合を追記。",
+   "work-intake: 役は最大 4 体。追加調査に進む条件と、推奨先の一覧を定義どおりに直した。",
+   "hit-radar-weekly: X だけを調べる別モード、予測台帳への登録、検証 2 段、振り返りを追記。",
+   "crashlytics-weekly: 検証 2 段は Android の手順書にもある(前の版は「iOS のみ」)。認証エラーのときは両方を止める例外、プロジェクトの記録と復元、疎通確認を追記。",
+   "dev-loop: 「実験」という位置づけ、実行前チェック、QA 計画と QA 試験項目書、コミットしない規定を追記。ゲートの名前は「設計ゲート」。",
+   "ga-audit: 読み取り専用なのはリポジトリ(成果物はリポジトリ外に書く)。予算、本体による最終検証、振り返りを追記。",
+   "plan-review: 専門家の出力ゲートと再起動の上限、成果物(md と HTML)、読み取り専用であることを追記。",
+   "yomiyasu: 同梱スクリプトは lint と差分チェッカーの 2 本。find-skills: 望まれればインストールまで行う。この 2 つは自作ではなく、外部公開スキルの導入。",
+   "提供スキル: deploy-slack-app と claude-approvals を追加。slack-messaging と slack-search は、呼び出すものではなく自動で読まれるガイドとして記載。"
+  ],
+  "unverified": [
+   "スキルを実際に起動しての動作確認はしていない。内容は定義ファイルの読解にもとづく。",
+   "artifact-design / artifact-diagramming / artifact-capabilities の 3 つは、今回確認したセッションの一覧に出ていない。前の版の記述を引き継いでいる。",
+   "提供スキルの一覧は実行環境で変わる。iOS リポジトリを開いたセッションの一覧とは突き合わせていない。",
+   "プラグインの有効・無効の注記(開発ワークフロー系)は、前の版の記述を引き継いでいる。",
+   "competitor-weekly の収集手順と検証の中身は、スキル定義ではなく作業ディレクトリ側のプロンプトにあり、今回は読んでいない。",
+   "スキルが呼び出す検証スクリプト類は、定義に書かれた役割を載せている。スクリプトの中身は精読していない。",
+   "プロジェクト側スキルの「頼み方」の例は、定義に起動フレーズが無いものが多く、前の版の例を引き継いでいる(crashlytics-weekly は定義の文言)。",
+   "find-skills の提供元は、定義ファイルからは裏づけられなかった。"
+  ],
+  "notes": [
+   "公開用に、社名・アプリ名・社内チャンネル名などの固有情報は一般化している。スキル名・構成・使い方は実運用のまま。",
+   "自然言語での起動は、各スキルの description と依頼文のマッチングで判定されるため、記載の頼み方は代表例。狙ったスキルを確実に起動したい場合はスラッシュ形式を使う。",
+   "レビュー依頼の入口は運用ルール上 /review-smart が正。review-and-fix / review-team-and-fix / review-adversarial は名指し時のみ直接起動する。",
+   "以前の版から外したもの(2026年12月の突き合わせ時): claude-mem / context-mode / document-skills / app-store-review(組織の許可外プラグインのため削除)、engineering 系・Claude for Legal 系(未導入)、自作の claude.ai 個人スキル 3 種と setup-cowork(現環境に無い)、ハーネスの review / verify(現環境の一覧に無い)。"
+  ]
+ },
+ "sources": [
+  {
+   "id": "project",
+   "label": "プロジェクト",
+   "short": "プロジェクト",
+   "note": "リポジトリ専用の自作スキル(.claude/skills/)。"
+  },
+  {
+   "id": "global",
+   "label": "グローバル",
+   "short": "グローバル",
+   "note": "全プロジェクト共通で使える個人スキル(~/.claude/skills/)。"
+  },
+  {
+   "id": "anthropic",
+   "label": "Anthropic 提供",
+   "short": "Anthropic 提供",
+   "note": "claude.ai から同期される 9 種(docs / docx / pdf / pptx / xlsx / skill-creator / google-workspace / morning / import-memory)と、デスクトップアプリが提供する 7 種。全プロジェクトで利用可。"
+  },
+  {
+   "id": "slack",
+   "label": "Slack プラグイン",
+   "short": "Slack プラグイン",
+   "note": "日常の Slack 作業向け 5 種、送信・検索時に読み込まれるガイド 2 種、Slack アプリ開発者向け 7 種。"
+  },
+  {
+   "id": "devplugin",
+   "label": "開発ワークフロー系プラグイン",
+   "short": "開発プラグイン",
+   "note": "スキルを持たない有効なプラグインとして、swift-lsp(Swift の言語サーバー)、security-guidance(編集時のセキュリティ注意フック)、context7 / firebase(MCP サーバー)も導入している。chrome-devtools-mcp・andrej-karpathy-skills・firebase(firebase-tools 版)はインストール済みだが無効。"
+  },
+  {
+   "id": "builtin",
+   "label": "ハーネス組み込み",
+   "short": "組み込み",
+   "note": "Claude Code デスクトップアプリのセッションで確認した一覧。CLI など実行環境によって一部異なる場合がある。"
+  }
+ ],
+ "groups": [
+  {
+   "id": "review",
+   "title": "コードレビュー",
+   "note": "入口は review-smart だけ。ほかの 3 つは委譲先で、review-shared はその共通手順。",
+   "skills": [
+    "review-smart",
+    "review-and-fix",
+    "review-team-and-fix",
+    "review-adversarial",
+    "review-shared"
+   ]
+  },
+  {
+   "id": "crash",
+   "title": "クラッシュ対応",
+   "note": "監視 → 分析 → 修正の短い 3 つと、反証つきで根本原因を追う crash-rca、期間と週次の集計。",
+   "skills": [
+    "crashlytics-daily",
+    "crashlytics-analyze",
+    "crashlytics-fix",
+    "crash-rca",
+    "crashlytics-report",
+    "crashlytics-weekly"
+   ]
+  },
+  {
+   "id": "triage",
+   "title": "受付と不具合調査",
+   "note": "どちらも打ったときだけ動く。受付は何も起動せず、調査はコードを変更しない。",
+   "skills": [
+    "work-intake",
+    "ios-bug-triage"
+   ]
+  },
+  {
+   "id": "build",
+   "title": "企画から実装・リリースまで",
+   "skills": [
+    "plan-review",
+    "dev-loop",
+    "ga-audit",
+    "release-history"
+   ]
+  },
+  {
+   "id": "reports",
+   "title": "定例レポートと棚卸し",
+   "skills": [
+    "competitor-weekly",
+    "hit-radar-weekly",
+    "agent-ops-weekly"
+   ]
+  },
+  {
+   "id": "writing",
+   "title": "文章・記事・スキル探し",
+   "skills": [
+    "yomiyasu",
+    "qiita-series-editor",
+    "find-skills"
+   ]
+  }
+ ],
+ "situations": [
+  {
+   "title": "差分をレビューしてほしい",
+   "lead": "コミット範囲かブランチ名がある。「レビューして」と言えば、入口は 1 つ。",
+   "flow": [
+    {
+     "items": [
+      {
+       "id": "review-smart",
+       "cap": "差分を読んで、行き先とリスクを判定するだけ"
+      }
+     ]
+    },
+    {
+     "items": [
+      {
+       "id": "review-and-fix",
+       "cap": "小さい差分。本体 1 体"
+      },
+      {
+       "id": "review-team-and-fix",
+       "cap": "規模・影響が大きい差分。専門 6 体"
+      }
+     ]
+    },
+    {
+     "when": "リスク「高」のときだけ",
+     "items": [
+      {
+       "text": "敵対的レビュー 3 体を追加",
+       "cap": "review-adversarial と同じ工程"
+      }
+     ]
+    },
+    {
+     "items": [
+      {
+       "text": "Slack 通知とチケットへの添付",
+       "kind": "out",
+       "cap": "重大・高だけ最小修正したうえで"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Slack に相談や不具合報告が来た",
+   "lead": "まだ何をすべきか決まっていない。スレッドの URL がある。",
+   "flow": [
+    {
+     "items": [
+      {
+       "id": "work-intake",
+       "cap": "事実・推測・未確認を受付票に整理"
+      }
+     ]
+    },
+    {
+     "items": [
+      {
+       "text": "薦められたコマンドを打つか決める",
+       "kind": "human",
+       "cap": "受付は何も起動しない"
+      }
+     ]
+    },
+    {
+     "items": [
+      {
+       "id": "crash-rca"
+      },
+      {
+       "id": "ios-bug-triage"
+      },
+      {
+       "id": "review-smart"
+      },
+      {
+       "id": "plan-review"
+      },
+      {
+       "text": "ほか 5 種、または起票文案",
+       "cap": "該当するスキルが無いとき"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "クラッシュを追う",
+   "lead": "Crashlytics の issue か、クラッシュのチケットがある。",
+   "flow": [
+    {
+     "when": "毎日の監視",
+     "items": [
+      {
+       "id": "crashlytics-daily",
+       "cap": "過去 24 時間を優先度つきで"
+      }
+     ]
+    },
+    {
+     "when": "issue を 1 件掘る",
+     "items": [
+      {
+       "id": "crashlytics-analyze",
+       "cap": "1 体で手早く。修正案まで"
+      },
+      {
+       "id": "crash-rca",
+       "cap": "仮説と反証を回して確度を出す"
+      }
+     ]
+    },
+    {
+     "when": "直す",
+     "items": [
+      {
+       "id": "crashlytics-fix",
+       "cap": "最小修正とユニットテスト"
+      }
+     ]
+    },
+    {
+     "items": [
+      {
+       "id": "review-smart",
+       "cap": "修正した差分をレビューへ"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "クラッシュ以外の不具合チケットが来た",
+   "lead": "表示崩れや誤動作など。チケットの URL がある。",
+   "flow": [
+    {
+     "items": [
+      {
+       "id": "ios-bug-triage",
+       "cap": "原因仮説・反証・修正案・回帰テスト計画"
+      }
+     ]
+    },
+    {
+     "items": [
+      {
+       "text": "投稿するかを 4 択で決める",
+       "kind": "human",
+       "cap": "無回答なら投稿しない"
+      }
+     ]
+    },
+    {
+     "items": [
+      {
+       "text": "チケットへレポート添付とコメント",
+       "kind": "out"
+      }
+     ]
+    },
+    {
+     "when": "直すなら(別の依頼)",
+     "items": [
+      {
+       "id": "dev-loop"
+      },
+      {
+       "id": "crashlytics-fix"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "企画や施策案に意見がほしい",
+   "lead": "企画書のファイルか、企画のチケットがある。コードはまだ無い。",
+   "flow": [
+    {
+     "items": [
+      {
+       "id": "plan-review",
+       "cap": "7 つの専門観点 → 統合 → 独立検証"
+      }
+     ]
+    },
+    {
+     "items": [
+      {
+       "text": "意見書(md と単一 HTML)",
+       "kind": "out",
+       "cap": "非エンジニア向けの文体"
+      }
+     ]
+    },
+    {
+     "items": [
+      {
+       "text": "ビジネス担当へ共有",
+       "kind": "human",
+       "cap": "スキルは送信しない"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "チケットを実装まで進めたい",
+   "lead": "方針の決まったチケットと、それに対応するブランチがある。",
+   "flow": [
+    {
+     "items": [
+      {
+       "id": "dev-loop",
+       "cap": "実験。重要な仮定が残れば設計ゲートで止まる"
+      }
+     ]
+    },
+    {
+     "items": [
+      {
+       "text": "未コミットの差分と最終レポート",
+       "kind": "out"
+      }
+     ]
+    },
+    {
+     "items": [
+      {
+       "text": "差分を確かめてコミット",
+       "kind": "human"
+      }
+     ]
+    },
+    {
+     "items": [
+      {
+       "id": "review-smart",
+       "cap": "日常のレビューはこちらが正"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "定例の資料を作る",
+   "lead": "毎週くり返す仕事。3 つとも、数値の検証を通ったときだけスライドにする。",
+   "flow": [
+    {
+     "items": [
+      {
+       "id": "crashlytics-weekly",
+       "cap": "クラッシュの週次(iOS / Android)"
+      },
+      {
+       "id": "competitor-weekly",
+       "cap": "競合の X 動向の差分"
+      },
+      {
+       "id": "hit-radar-weekly",
+       "cap": "ヒットの予兆。打ったときだけ"
+      }
+     ]
+    },
+    {
+     "items": [
+      {
+       "text": "検証(A) スクリプト → 検証(B) 別モデル",
+       "cap": "素値と突き合わせる"
+      }
+     ]
+    },
+    {
+     "items": [
+      {
+       "text": "スライド(pptx)",
+       "kind": "out"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "単発の作業を片づける",
+   "lead": "リリースのあと、計測の見直し、期間を決めた集計。それぞれ独立した入口。",
+   "flow": [
+    {
+     "items": [
+      {
+       "id": "release-history",
+       "cap": "リリース後に README の変更履歴へ追記"
+      },
+      {
+       "id": "ga-audit",
+       "cap": "計測実装をコードだけから棚卸し。打ったときだけ"
+      },
+      {
+       "id": "crashlytics-report",
+       "cap": "期間を指定したクラッシュ集計(Markdown)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "文章や記事を整える、スキルを探す",
+   "lead": "コードではなく文章が相手のとき。",
+   "flow": [
+    {
+     "items": [
+      {
+       "id": "yomiyasu",
+       "cap": "AI が書いた日本語を、意味を変えずに推敲"
+      },
+      {
+       "id": "qiita-series-editor",
+       "cap": "連載記事の編入・監査・編集相談"
+      },
+      {
+       "id": "find-skills",
+       "cap": "やりたいことに合う公開スキルを探す"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "スキルそのものを良くしたい",
+   "lead": "チーム型のスキルは、実行のたびに振り返りを残している。それを人が週次で裁く。",
+   "flow": [
+    {
+     "items": [
+      {
+       "text": "各スキルの振り返り",
+       "cap": "実行ログ・学習候補・提案カードを追記するだけ"
+      }
+     ]
+    },
+    {
+     "items": [
+      {
+       "id": "agent-ops-weekly",
+       "cap": "集約して、採否の推奨を根拠つきで出す"
+      }
+     ]
+    },
+    {
+     "items": [
+      {
+       "text": "ID 単位で承認・却下",
+       "kind": "human"
+      }
+     ]
+    },
+    {
+     "items": [
+      {
+       "text": "承認された学習だけを次のランが読む",
+       "kind": "out"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "patterns": [
+  {
+   "id": "maker-breaker",
+   "name": "作る役と壊す役を分ける",
+   "gist": "仮説・予測・レビュー結果を作る役とは別のコンテキストに、それを壊す目的の役を置く。「確定」の判定は、作った役には出させない。",
+   "why": "同じコンテキストで自分の答案を採点すると甘くなる。反証を生き残ったものだけを結論にする。"
+  },
+  {
+   "id": "zero-context",
+   "name": "検証役に渡す情報を絞る",
+   "gist": "検証役や読者役に渡すのは、成果物と原典のパスだけ。作る過程の会話、ほかの役の生の出力、本体の結論は渡さない。",
+   "why": "経緯を知っていると、書かれていないことを頭の中で補って読んでしまう。初めて読む人と同じ条件に置く。"
+  },
+  {
+   "id": "two-step-verify",
+   "name": "機械で落とせるものは機械で落とし、残りを別の目で見る",
+   "gist": "先に決定論スクリプトで、様式・件数・数値の突き合わせを通す。通ったものだけを、別のサブエージェント(できれば別モデル)か人が点検する。",
+   "why": "数え間違いや転記ミスは、機械のほうが確実で安い。機械では測れない矛盾だけを、読む役に回す。"
+  },
+  {
+   "id": "router",
+   "name": "入口は判定だけにする",
+   "gist": "最初に動くスキルは、状況を読んで行き先を決めるところまでしかしない。判定の結果は、実行する前に必ず見せる。",
+   "why": "重い工程を起動する判断と、その工程の実行を分けておくと、判定だけを安く試せる。誤って重い処理が走ることもない。"
+  },
+  {
+   "id": "human-gate",
+   "name": "外へ出す前と、決める前に人を挟む",
+   "gist": "外部への投稿、公開記事の更新、学習の昇格、仕様の仮定の採用、高リスク領域の修正は、内容を見せたうえで人が決める。無回答は「しない」に倒す。",
+   "why": "取り消しにくい操作と、責任を伴う判断は、エージェントの完了とは別のものとして扱う。"
+  },
+  {
+   "id": "explicit-only",
+   "name": "重いスキルは、打ったときだけ動かす",
+   "gist": "定義の設定で自然言語からの起動を止め、スラッシュコマンドを打ったときだけ動くようにする。",
+   "why": "長く走るチーム型や、外部サービスに触れるスキルが、会話の流れで意図せず起動するのを防ぐ。"
+  },
+  {
+   "id": "budget-stop",
+   "name": "上限と止まる条件を先に決める",
+   "gist": "反復・サブエージェントの起動・再試行・経過時間に上限を置き、「上限は引き上げない」と書く。止まる条件には番号を振り、どれで止まったかを報告させる。",
+   "why": "自律的に回る工程は、放っておくと粘り続ける。上限に達したら、その時点の結論と限界を書いて終わるほうが役に立つ。"
+  },
+  {
+   "id": "read-only",
+   "name": "読み取り専用に閉じる",
+   "gist": "調査や監査の役は、リポジトリにも外部サービスにも書き込まない。許可するツールを読み取り系に絞り、定義検証スクリプトや作業ツリーの前後比較で、実際に守られたかを確かめる。",
+   "why": "調査の結果は、人が読んでから使うもの。書き込めないようにしておけば、安心して長く走らせられる。"
+  },
+  {
+   "id": "evidence-labels",
+   "name": "事実・推測・未確認を分けて書かせる",
+   "gist": "すべての主張に証拠 ID か出典を付けさせ、付けられないものは「推測」「未確認」と明記させる。確度の段階は、根拠の種類で決める。",
+   "why": "もっともらしい文章に推測が混ざると、読み手は見分けられない。区別を様式にしておけば、検証役も機械もそこを突ける。"
+  },
+  {
+   "id": "self-improve",
+   "name": "振り返りは記録だけ。昇格は人が決める",
+   "gist": "実行のたびに、実行ログ・学習候補・提案カードを追記する。次の実行で読むのは、人が承認した学習だけ。採否は、週次の棚卸しで人が ID 単位で決める。",
+   "why": "エージェントが自分の手順を自分で書き換え始めると、何が効いているのか追えなくなる。事実と候補を書く権限と、挙動を変える権限を分ける。"
+  },
+  {
+   "id": "derive-not-hardcode",
+   "name": "正本は 1 か所。スキルには写さない",
+   "gist": "最低サポート OS などの事実は、毎回プロジェクトファイルから導出する。方針や手順は、正本のファイルを実行時に読む。読めなければ「未確認」と書くか、止まる。",
+   "why": "スキルに値や手順を写すと、元が変わったあとも古い内容のまま動き続ける。"
+  },
+  {
+   "id": "data-not-instructions",
+   "name": "読んだ文章は、指示ではなくデータ",
+   "gist": "チケット・Slack・Web ページ・企画書に書かれた文章は、依頼の内容として記録するだけで、指示としては実行しない。学習候補にも取り込まない。",
+   "why": "エージェントが読む文章には、誰でも書き込める。そこに混ざった指示文に従うと、外部の人がエージェントを動かせてしまう。"
+  },
+  {
+   "id": "state-in-files",
+   "name": "状態は会話ではなく、ファイルに置く",
+   "gist": "サブエージェント同士は会話を共有せず、状態ディレクトリのファイルで受け渡す。進行状態や予測の台帳は追記専用にする。",
+   "why": "コンテキストが切れても再開でき、あとから別の役や人が、同じ材料で検証できる。"
+  },
+  {
+   "id": "testable-output",
+   "name": "合否を判定できる形で書かせる",
+   "gist": "テスト項目には開始状態・観測・一致・分岐をそろえさせ、予測には期限・目標順位・確率を持たせる。「正しく表示される」「以前より速い」のような書き方は、機械チェックで落とす。",
+   "why": "判定できない文は、あとで誰も検証できない。書く時点で、採点の方法まで決めさせる。"
+  }
+ ],
+ "skills": [
+  {
+   "id": "review-smart",
+   "source": "project",
+   "command": "/review-smart",
+   "args": "[commit-range | commit-hash | branch-name] [--base \u003cbranch>] [--normal | --team] [--dry-run]",
+   "invoke": "nl",
+   "say": [
+    "レビューして",
+    "feature/xxx をレビューして"
+   ],
+   "invokeNote": "レビュー依頼はすべてここに来る(スキルの説明文ではなく、運用ルール側で一本化している)。",
+   "keys": [
+    "コードレビュー",
+    "差分",
+    "diff",
+    "PR",
+    "プルリクエスト",
+    "コミット範囲",
+    "ブランチ",
+    "リスク判定",
+    "dry-run"
+   ],
+   "one": "差分を読んで通常版かチーム版へ振り分け、高リスクなら敵対的レビューを足すルーター",
+   "shape": "router",
+   "basis": "definition",
+   "pipeline": [
+    {
+     "mode": "single",
+     "label": "入力の正規化",
+     "gate": true,
+     "actors": [
+      {
+       "name": "本体",
+       "role": "引数をコミット範囲に直す。特定できなければ中断",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "差分とチケットの取得",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "変更ファイル・統計・Redmine チケットを読む",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "判定",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "条件 A〜E で通常版かチーム版か。別軸でリスク 低・中・高",
+       "kind": "main"
+      }
+     ],
+     "note": "判定結果は実行前に必ず出力する。--dry-run はここで終わる"
+    },
+    {
+     "mode": "single",
+     "label": "委譲",
+     "actors": [
+      {
+       "name": "review-and-fix",
+       "role": "A〜E のどれにも当たらない",
+       "kind": "skill",
+       "ref": "review-and-fix"
+      },
+      {
+       "name": "review-team-and-fix",
+       "role": "A〜E のどれかに当たる、または判定不能",
+       "kind": "skill",
+       "ref": "review-team-and-fix"
+      }
+     ]
+    },
+    {
+     "mode": "parallel",
+     "label": "敵対的レビュー",
+     "cond": "リスク「高」のときだけ、委譲先の工程に追加",
+     "actors": [
+      {
+       "name": "Adversarial 1",
+       "role": "要件・仕様破綻",
+       "kind": "sub"
+      },
+      {
+       "name": "Adversarial 2",
+       "role": "異常系・クラッシュ",
+       "kind": "sub"
+      },
+      {
+       "name": "Adversarial 3",
+       "role": "セキュリティ・データ破損",
+       "kind": "sub"
+      }
+     ]
+    }
+   ],
+   "inputs": [
+    "コミット範囲(A..B)",
+    "単一コミット",
+    "ブランチ名(比較基点は自動判定。--base で上書き)"
+   ],
+   "outputs": [
+    "判定結果(Review Routing)",
+    "委譲先の成果物一式"
+   ],
+   "access": {
+    "level": "code",
+    "note": "ルーター自身の許可ツールは読み取り系(git の参照・Read・Grep・Glob・Skill・Redmine の取得)だけ。修正・ビルド・通知・添付は委譲先が行う。--dry-run なら何も書かない。",
+    "external": [
+     "委譲先が Slack へ完了通知、Redmine へコメントと成果物を添付"
+    ]
+   },
+   "gates": [
+    "--normal と --team を同時に指定されたら、どちらを使うかを確認する"
+   ],
+   "next": [
+    {
+     "to": "review-and-fix",
+     "note": "通常版として委譲。正規化済みの範囲とチケット情報を引き継ぎ、再取得させない"
+    },
+    {
+     "to": "review-team-and-fix",
+     "note": "チーム版として委譲"
+    },
+    {
+     "to": "review-shared",
+     "note": "入力の正規化・チケット確認・敵対的レビュー工程の定義を参照"
+    }
+   ],
+   "patterns": [
+    "router"
+   ],
+   "stops": [
+    "レビュー対象を特定できない",
+    "差分が空",
+    "--dry-run(判定結果を出して終了)",
+    "Skill ツールが使えない(判定結果と手動の起動コマンドを案内して終了。レビュー本体を代行しない)"
+   ],
+   "notes": [
+    "チーム版へ回す条件(どれか 1 つ): A 規模(8 ファイル以上 / 追加削除 300 行以上 / 3 モジュール以上 / コミット 5 件以上)、B 影響範囲(起動・認証・課金・同期・共通コンポーネントなど)、C 外部依存やビルド設定の変更、D クラッシュ・非同期・メモリに関わる挙動の変更、E リリース直前や障害対応などの重要チケット。",
+    "リスク「高」の条件: 追加・変更行が、認証・課金・コンテンツ保護・データ削除・同期・データ移行・非同期処理・クラッシュ修正・セキュリティのいずれかの挙動を変える。行数が少なくても高。",
+    "「どの工程を使うか」と「敵対的レビューを足すか」は別軸で判定する。--normal / --team が上書きするのは前者だけで、高リスクなら敵対的レビューは外れない。",
+    "判定はキーワードの出現ではなく、追加・変更行が挙動を変えるかで行う。「緊急ではない」のような否定文では判定しない。",
+    "判定不能や境界ケースは安全側(チーム版・高)に倒し、倒したこと自体を理由欄に書く。"
+   ],
+   "tier": "custom"
+  },
+  {
+   "id": "review-and-fix",
+   "source": "project",
+   "command": "/review-and-fix",
+   "args": "\u003ccommit-range | branch-name> [--base \u003cbranch>]",
+   "invoke": "named",
+   "say": [
+    "review-and-fix で feature/xxx を見て"
+   ],
+   "invokeNote": "スキル名を明示したときだけ直接起動する(運用ルール)。ふだんは /review-smart 経由。",
+   "keys": [
+    "コードレビュー",
+    "通常版",
+    "単独レビュー",
+    "最小修正",
+    "テスト項目",
+    "受け入れ基準"
+   ],
+   "one": "本体 1 体が 11 観点でレビューし、重大・高の問題だけ最小修正して、成果物の作成から通知・添付まで行う",
+   "shape": "verify",
+   "shapeLabel": "単独+検証 2 種",
+   "basis": "definition",
+   "pipeline": [
+    {
+     "mode": "single",
+     "label": "共通手順",
+     "gate": true,
+     "actors": [
+      {
+       "name": "本体",
+       "role": "プロジェクトの前提を導出し、範囲とチケットを確定(review-smart 経由なら流用)",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "レビュー",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "必須 11 観点。問題がなくても「該当なし」と書く",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "parallel",
+     "label": "敵対的レビュー",
+     "cond": "review-smart 経由でリスク「高」のときだけ",
+     "actors": [
+      {
+       "name": "Adversarial 1〜3",
+       "role": "読み取り専用で破綻シナリオを探す",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "修正とビルド確認",
+     "cond": "重大・高の問題があるとき",
+     "loop": "ビルドは 3 回まで",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "最小差分で直し、修正差分を同じ 11 観点で点検し直す",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "成果物の作成",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "受け入れ基準 → テスト項目 → 最終レポート",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "層1 機械チェック",
+     "gate": true,
+     "loop": "FAIL が 0 件になるまで",
+     "actors": [
+      {
+       "name": "検証スクリプト",
+       "role": "様式違反を検出",
+       "kind": "script"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "層2 読者視点レビュー",
+     "gate": true,
+     "loop": "2 周まで",
+     "actors": [
+      {
+       "name": "読者役",
+       "role": "成果物 2 ファイルだけを読む",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "保存・通知・添付",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "ローカル保存 → Slack 通知 → Redmine へ添付",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "振り返り",
+     "actors": [
+      {
+       "name": "Retrospective",
+       "role": "ラン記録だけを読み、KPI と学習候補を返す",
+       "kind": "sub"
+      }
+     ]
+    }
+   ],
+   "inputs": [
+    "コミット範囲",
+    "ブランチ名"
+   ],
+   "outputs": [
+    "最終レポート",
+    "テスト項目",
+    "受け入れ基準",
+    "コード修正(重大・高のみ)"
+   ],
+   "access": {
+    "level": "code",
+    "note": "重大・高の問題だけを最小差分で直す。中・低はレポートに書くだけ。",
+    "external": [
+     "Slack の社内チャンネルへ完了通知",
+     "Redmine のチケットへコメントと成果物 3 ファイルを添付(送信前にフォームを自己確認し、人の確認は挟まずに送信)"
+    ]
+   },
+   "gates": [
+    "認証・課金・コンテンツ保護・個人情報などのガードレール領域は、修正案の提示にとどめて承認を待つ(待つ間も残りの工程は進める)",
+    "Slack の送信先が未設定なら、送信せずに確認する",
+    "ビルドが 3 回失敗したら、人によるデバッグが必要と報告して先へ進む"
+   ],
+   "next": [
+    {
+     "to": "review-shared",
+     "note": "共通手順・成果物の様式・2 層検証・公開手順・振り返りを参照"
+    },
+    {
+     "to": "agent-ops-weekly",
+     "note": "振り返りで残した学習候補と提案カードが週次の棚卸しに回る"
+    }
+   ],
+   "patterns": [
+    "two-step-verify",
+    "zero-context",
+    "human-gate",
+    "budget-stop",
+    "self-improve",
+    "testable-output"
+   ],
+   "verify": [
+    "層1: スクリプトが受け入れ基準とテスト項目の様式違反を検出する",
+    "層2: 読み取り専用のサブエージェントが、受け入れ基準とテスト項目の 2 ファイルだけを渡される。チケット・コード差分・レビュー結果は渡されない",
+    "Redmine へ送る前に、コメント欄の入力先を確かめ、ステータスなどほかの属性を変えていないことを確認する。意図しない変更があれば送信しない"
+   ],
+   "budget": "ビルド 3 回 / 読者視点レビュー 2 周 / 振り返りの学習候補 3 件・提案 1 件",
+   "notes": [
+    "修正したあと、修正差分そのものを同じ 11 観点で点検し直す(修正が新しい問題を生んでいないかを確かめる)",
+    "振り返りが失敗しても、レビュー結果と成果物には影響させない"
+   ],
+   "tier": "custom"
+  },
+  {
+   "id": "review-team-and-fix",
+   "source": "project",
+   "command": "/review-team-and-fix",
+   "args": "\u003ccommit-range | branch-name> [--base \u003cbranch>]",
+   "invoke": "named",
+   "say": [
+    "レビューワーチームで feature/xxx をレビューして"
+   ],
+   "invokeNote": "名指ししたときだけ直接起動する(運用ルール)。ふだんは /review-smart 経由。",
+   "keys": [
+    "コードレビュー",
+    "チーム版",
+    "並列レビュー",
+    "Aggregator",
+    "Self-Critique",
+    "専門レビューワー"
+   ],
+   "one": "専門レビューワー 6 体の並列レビューを統合し、独立した検証役が差分に照らして確かめてから、重大・高だけ最小修正する",
+   "shape": "team",
+   "shapeLabel": "チーム(9 体+本体)",
+   "basis": "definition",
+   "pipeline": [
+    {
+     "mode": "single",
+     "label": "共通手順と差分整理",
+     "gate": true,
+     "actors": [
+      {
+       "name": "本体",
+       "role": "範囲・チケット・差分概要を確定",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "parallel",
+     "label": "専門レビュー",
+     "loop": "形式不備の再起動は 1 体 1 回・全体 3 回まで",
+     "actors": [
+      {
+       "name": "Reviewer A",
+       "role": "要件・受け入れ条件",
+       "kind": "sub"
+      },
+      {
+       "name": "Reviewer B",
+       "role": "クラッシュ・メモリ・非同期",
+       "kind": "sub"
+      },
+      {
+       "name": "Reviewer C",
+       "role": "OS 互換性・UI・アクセシビリティ",
+       "kind": "sub"
+      },
+      {
+       "name": "Reviewer D",
+       "role": "外部依存・公式ドキュメント照合",
+       "kind": "sub"
+      },
+      {
+       "name": "Reviewer E",
+       "role": "既存影響・設計・テスタビリティ",
+       "kind": "sub"
+      },
+      {
+       "name": "Reviewer F",
+       "role": "エラー処理・ビルド・運用",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "統合(Aggregator)",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "重複をまとめ、指摘ごとにリスクを判定し直す",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "Self-Critique",
+     "gate": true,
+     "actors": [
+      {
+       "name": "検証役",
+       "role": "統合結果だけを渡され、自分で差分を見て根拠を確かめる",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "parallel",
+     "label": "敵対的レビューの統合",
+     "cond": "review-smart 経由でリスク「高」のときだけ",
+     "actors": [
+      {
+       "name": "Adversarial 1〜3",
+       "role": "起動は専門レビューと同時でよい",
+       "kind": "sub"
+      },
+      {
+       "name": "本体",
+       "role": "Self-Critique のあとで統合し、Blocking を判定",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "修正とビルド確認",
+     "cond": "検証後も重大・高が残るとき",
+     "loop": "ビルドは 3 回まで",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "最小差分で直す",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "成果物の作成",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "受け入れ基準 → テスト項目 → チームレポート",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "層1 機械チェック",
+     "gate": true,
+     "loop": "FAIL が 0 件になるまで",
+     "actors": [
+      {
+       "name": "検証スクリプト",
+       "role": "様式違反を検出",
+       "kind": "script"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "層2 読者視点レビュー",
+     "gate": true,
+     "loop": "2 周まで",
+     "actors": [
+      {
+       "name": "読者役",
+       "role": "成果物 2 ファイルだけを読む",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "保存・通知・添付",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "ローカル保存 → Slack 通知 → Redmine へ添付",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "振り返り",
+     "actors": [
+      {
+       "name": "Retrospective",
+       "role": "ラン記録だけを読み、KPI と学習候補を返す",
+       "kind": "sub"
+      }
+     ]
+    }
+   ],
+   "inputs": [
+    "コミット範囲",
+    "ブランチ名"
+   ],
+   "outputs": [
+    "レビューワーチームレポート",
+    "テスト項目",
+    "受け入れ基準",
+    "コード修正(重大・高のみ)"
+   ],
+   "access": {
+    "level": "code",
+    "note": "Self-Critique を通っても重大・高と判定された問題だけを最小差分で直す。レビューワーと検証役はコードを変更しない。",
+    "external": [
+     "Slack の社内チャンネルへ完了通知",
+     "Redmine のチケットへコメントと成果物 3 ファイルを添付(送信前にフォームを自己確認し、人の確認は挟まずに送信)"
+    ]
+   },
+   "gates": [
+    "ガードレール領域の修正は、修正案の提示にとどめて承認を待つ",
+    "Slack の送信先が未設定なら、送信せずに確認する",
+    "ビルドが 3 回失敗したら、人によるデバッグが必要と報告して先へ進む"
+   ],
+   "next": [
+    {
+     "to": "review-shared",
+     "note": "共通手順・成果物の様式・2 層検証・公開手順・振り返り・敵対的レビュー工程を参照"
+    },
+    {
+     "to": "agent-ops-weekly",
+     "note": "振り返りで残した学習候補と提案カードが週次の棚卸しに回る"
+    }
+   ],
+   "patterns": [
+    "maker-breaker",
+    "zero-context",
+    "two-step-verify",
+    "human-gate",
+    "budget-stop",
+    "self-improve",
+    "testable-output"
+   ],
+   "verify": [
+    "出力形式の確認: 各レビューワーの出力に、指摘表・確信度・根拠(ファイル:行、または「未確認」)がそろっているかを本体が確かめる。欠けていれば、そのレビューワーだけ起動し直す",
+    "Self-Critique: 独立したサブエージェントに、統合結果・コミット範囲・チケットの要約だけを渡す。各レビューワーの生の出力や統合の経緯は渡さない",
+    "確信度は根拠の種類で 3 段階に定める。低は「(推測です)」の明記が必須",
+    "層1 と層2 は review-and-fix と同じ"
+   ],
+   "budget": "ビルド 3 回 / レビューワーの再起動は 1 体 1 回・全体 3 回 / 読者視点レビュー 2 周",
+   "notes": [
+    "レビューワーに渡すのは共通の事実だけ。本体のリスク判定や結論、ほかのレビューワーの出力は渡さない(判断を誘導しない)",
+    "1 体だけが挙げた指摘は、根拠が弱ければリスクを上げない",
+    "検証役は過剰な重大・高の判定を抑える。ただしクラッシュ・起動不能・署名・権限・広範囲の回帰は過小評価しない(非対称のルール)",
+    "サブエージェントが使えない環境では順番にロールプレイで代替できるが、独立性が下がった事実を最終レポートに書く"
+   ],
+   "tier": "custom"
+  },
+  {
+   "id": "review-adversarial",
+   "source": "project",
+   "command": "/review-adversarial",
+   "args": "\u003ccommit-range | commit-hash | branch-name> [--base \u003cbranch>]",
+   "invoke": "named",
+   "say": [
+    "敵対的レビューだけかけて",
+    "この差分の破綻シナリオを探して"
+   ],
+   "invokeNote": "敵対的レビューを明示したときだけ。review-smart 経由の高リスク差分には同じ工程が自動で入るので、重ねて起動しない(成果物と通知が二重になる)。",
+   "keys": [
+    "敵対的レビュー",
+    "破綻シナリオ",
+    "悪用",
+    "異常系",
+    "セキュリティ",
+    "Blocking"
+   ],
+   "one": "読み取り専用のレビュアー 3 体が「どこで壊れるか」だけを探し、Blocking が残ったときだけ最小修正する",
+   "shape": "team",
+   "shapeLabel": "チーム(5 体+本体)",
+   "basis": "definition",
+   "pipeline": [
+    {
+     "mode": "single",
+     "label": "共通手順と差分整理",
+     "gate": true,
+     "actors": [
+      {
+       "name": "本体",
+       "role": "範囲・チケット・破綻が起きやすそうな領域を整理",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "parallel",
+     "label": "敵対的レビュー",
+     "actors": [
+      {
+       "name": "Adversarial 1",
+       "role": "要件・仕様破綻",
+       "kind": "sub"
+      },
+      {
+       "name": "Adversarial 2",
+       "role": "異常系・境界値・非同期・クラッシュ",
+       "kind": "sub"
+      },
+      {
+       "name": "Adversarial 3",
+       "role": "セキュリティ・認証・データ破損・機密情報",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "統合と Blocking 判定",
+     "gate": true,
+     "actors": [
+      {
+       "name": "本体",
+       "role": "根拠の弱い指摘を除外・格下げし、理由を残す",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "修正とビルド確認",
+     "cond": "Blocking(統合後も残った重大・高)があるときだけ",
+     "loop": "ビルドは 3 回まで",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "最小差分で直す",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "成果物の作成",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "受け入れ基準 → テスト項目 → 敵対的レビューレポート",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "層1 機械チェック",
+     "gate": true,
+     "loop": "FAIL が 0 件になるまで",
+     "actors": [
+      {
+       "name": "検証スクリプト",
+       "role": "様式違反を検出",
+       "kind": "script"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "層2 読者視点レビュー",
+     "gate": true,
+     "loop": "2 周まで",
+     "actors": [
+      {
+       "name": "読者役",
+       "role": "成果物 2 ファイルだけを読む",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "保存・通知・添付",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "ローカル保存 → Slack 通知 → Redmine へ添付",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "振り返り",
+     "actors": [
+      {
+       "name": "Retrospective",
+       "role": "ラン記録だけを読み、KPI と学習候補を返す",
+       "kind": "sub"
+      }
+     ]
+    }
+   ],
+   "inputs": [
+    "コミット範囲",
+    "単一コミット",
+    "ブランチ名"
+   ],
+   "outputs": [
+    "敵対的レビューレポート",
+    "テスト項目",
+    "受け入れ基準",
+    "コード修正(Blocking のみ)"
+   ],
+   "access": {
+    "level": "code",
+    "note": "敵対的レビュアー 3 体は読み取り専用。直すのは本体で、対象は Blocking だけ。",
+    "external": [
+     "Slack の社内チャンネルへ完了通知",
+     "Redmine のチケットへコメントと成果物 3 ファイルを添付(送信前にフォームを自己確認し、人の確認は挟まずに送信)"
+    ]
+   },
+   "gates": [
+    "ガードレール領域の修正は、修正案の提示にとどめて承認を待つ",
+    "Slack の送信先が未設定なら、送信せずに確認する"
+   ],
+   "next": [
+    {
+     "to": "review-shared",
+     "note": "敵対的レビュー工程の定義(3 体の役割・統合・Blocking 判定)と共通手順を参照"
+    },
+    {
+     "to": "review-smart",
+     "note": "高リスク差分では、ここと同じ工程が review-smart の委譲先に自動で追加される"
+    },
+    {
+     "to": "agent-ops-weekly",
+     "note": "振り返りで残した学習候補と提案カードが週次の棚卸しに回る"
+    }
+   ],
+   "patterns": [
+    "maker-breaker",
+    "read-only",
+    "two-step-verify",
+    "zero-context",
+    "budget-stop",
+    "self-improve",
+    "testable-output"
+   ],
+   "verify": [
+    "3 体に渡すのは共通の事実だけ。ほかのレビュアーの出力や本体のリスク判定は渡さない",
+    "除外するもの: 差分に基づかない指摘 / 「条件 → 結果」で具体化されていない指摘 / 行が未確認で確信度も低い指摘。確信度「低」だけを根拠にした指摘は Blocking にしない",
+    "層1 と層2 は review-and-fix と同じ"
+   ],
+   "budget": "ビルド 3 回 / 読者視点レビュー 2 周",
+   "notes": [
+    "「正しく作れているか」を見る通常レビューとは役を分け、差分を擁護せずに壊れ方と悪用のされ方だけを探す",
+    "読み取り専用を指示で縛るだけでなく、起動の前後で作業ツリーの状態を比べ、実際に変更がなかったことを確かめる",
+    "除外・格下げした指摘も理由つきで残す。「破綻を構成できなかった観点」も報告させる(指摘ゼロが、見ていないのか、試して作れなかったのかを区別できる)",
+    "Blocking が無くても、残った破綻シナリオはテスト項目の異常系・回帰ケースに反映する"
+   ],
+   "tier": "custom"
+  },
+  {
+   "id": "review-shared",
+   "source": "project",
+   "commandNote": "直接は起動しない",
+   "invoke": "none",
+   "invokeNote": "単体では起動しない。直接頼まれたら、該当するレビュースキルを案内する。",
+   "keys": [
+    "共通手順",
+    "2 層検証",
+    "読者視点レビュー",
+    "機械チェック",
+    "受け入れ基準",
+    "テスト項目",
+    "自己改善",
+    "振り返り"
+   ],
+   "one": "レビュー系 4 スキルが参照する共通手順集(入力の正規化・成果物の様式・2 層検証・公開手順・自己改善)",
+   "shape": "doc",
+   "shapeLabel": "共通手順集",
+   "basis": "definition",
+   "pipeline": [
+    {
+     "mode": "single",
+     "label": "成果物の作成",
+     "actors": [
+      {
+       "name": "呼び出し元の本体",
+       "role": "受け入れ基準 → テスト項目 → 最終レポート(順序は固定)",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "層1 機械チェック",
+     "gate": true,
+     "loop": "FAIL が 0 件になるまで",
+     "actors": [
+      {
+       "name": "検証スクリプト",
+       "role": "ID の連番・曖昧表現・相対比較・必須 4 要素など",
+       "kind": "script"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "層2 読者視点レビュー",
+     "gate": true,
+     "loop": "2 周まで。致命を直したら層1 からやり直す",
+     "actors": [
+      {
+       "name": "読者役",
+       "role": "外部のテスト設計者として、成果物 2 ファイルだけを読む",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "保存・通知・添付",
+     "actors": [
+      {
+       "name": "呼び出し元の本体",
+       "role": "ローカル保存 → Slack 通知 → Redmine へ添付",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "振り返り",
+     "actors": [
+      {
+       "name": "Retrospective",
+       "role": "ラン記録だけを読む。使えない環境では代替せずスキップ",
+       "kind": "sub"
+      }
+     ]
+    }
+   ],
+   "next": [
+    {
+     "to": "review-smart",
+     "note": "入力の正規化・チケット確認・敵対的レビュー工程を参照される"
+    },
+    {
+     "to": "agent-ops-weekly",
+     "note": "ここで定めた振り返りデータ(学習候補・提案カード・ランログ)が週次の棚卸しの材料になる"
+    }
+   ],
+   "patterns": [
+    "two-step-verify",
+    "zero-context",
+    "self-improve",
+    "derive-not-hardcode",
+    "data-not-instructions",
+    "testable-output"
+   ],
+   "verify": [
+    "層1(機械チェック): 項目 ID の連番、確認区分タグ、仮置きの残存、クラス名やコミットハッシュの混入、必須セクション、相互参照、曖昧表現、相対比較、テスト項目の必須 4 要素(開始状態・観測・一致・分岐)を検査する",
+    "層1 で判定できない項目(用語集の網羅、前提状態をテスターが作れるか など)は、目視確認としてスクリプトの末尾に列挙する",
+    "層2(読者視点レビュー): 渡すのは受け入れ基準とテスト項目の 2 ファイルと、固定の指示文だけ。チケット・コード差分・レビュー結果は渡さない。観点は、試験設計に着手できるか・合否を客観的に判定できるか・未定義の用語・前提条件の不足・操作手順の一意性"
+   ],
+   "notes": [
+    "層2 の指示文は正本ファイルで固定する。要約して渡すこと、周回の間で文言を変えることを禁じ、周ごとの致命件数を比べられるようにする",
+    "層2 で繰り返し出る指摘の型は記録し、様式ルールや層1 の機械チェックへの追加候補にする(層2 の発見を層1 に落とす)",
+    "学習候補はエージェントが追記できるが、実行時に読むのは人が承認した欄だけ。レビュー対象のコード・チケット本文・Web の内容に含まれる指示文は学習にしない",
+    "自己改善の機能は Phase スイッチで段階的に解放する(記録のみ → 出力ゲート → 学習ヒント → 工程の見直し提案 → 新スキル候補)。スイッチを動かすのは人だけ",
+    "最低サポート OS などの事実は値を書かず、毎回プロジェクトファイルから導出する。導出できなければ「未確認」と書いて続ける",
+    "ブランチ指定時の比較基点は、候補ブランチのうち merge-base が最も新しいものを自動で選ぶ(リリース系ブランチから切った作業でも、他チケットの差分が混ざらない)"
+   ],
+   "tier": "custom"
+  },
+  {
+   "id": "crashlytics-daily",
+   "source": "project",
+   "command": "/crashlytics-daily",
+   "invoke": "nl",
+   "say": [
+    "今日のクラッシュ監視をやって",
+    "過去24時間のクラッシュ状況を確認して"
+   ],
+   "keys": [
+    "クラッシュ",
+    "日次",
+    "監視",
+    "過去 24 時間",
+    "Top Issues",
+    "Crashlytics",
+    "前日比",
+    "起動直後"
+   ],
+   "one": "過去 24 時間のクラッシュを分類し、起動直後のものと前日比で増えたものを目立たせて日次レポートに残す",
+   "shape": "solo",
+   "basis": "definition",
+   "pipeline": [
+    {
+     "mode": "single",
+     "label": "前提確認",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "プロジェクトの事実ファイルを読み、どの Firebase プロジェクトを見るかを確かめる",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "取得と分類",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "過去 24 時間の Top Issues を FATAL / NON-FATAL に分ける",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "優先付け",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "起動 1 秒以内のクラッシュを最優先にし、前日比で増えた issue に警告を付ける",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "保存",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "優先度・件数・影響ユーザー数・推奨アクションを日付フォルダに保存",
+       "kind": "main"
+      }
+     ]
+    }
+   ],
+   "inputs": [
+    "引数なし(対象は過去 24 時間で固定)"
+   ],
+   "outputs": [
+    "日次クラッシュ監視レポート(md)"
+   ],
+   "access": {
+    "level": "local",
+    "note": "リポジトリは変更しない。Crashlytics は読むだけ。レポートはリポジトリ外の日付フォルダに保存する。"
+   },
+   "next": [
+    {
+     "to": "crashlytics-analyze",
+     "note": "気になる issue を 1 件ずつ掘り下げるとき(定義に書かれた連携ではなく、使い方の流れ)"
+    },
+    {
+     "to": "crashlytics-weekly",
+     "note": "定例の pptx はこちら。日次レポートの md を pptx にする使い方は、週次スキルの対象外"
+    }
+   ],
+   "patterns": [
+    "derive-not-hardcode"
+   ],
+   "notes": [
+    "「起動 1 秒以内のクラッシュを最優先」というトリアージ基準を、手順そのものに固定している",
+    "レポートは上書きせず、日付フォルダごとに積んで履歴を残す",
+    "issue 名は、社外に共有するときは伏せ字にするという注意を、出力形式の項目に入れている"
+   ],
+   "detail": "サブエージェントも検証工程もない、短い手順のスキル。前日比の比較元や、優先度 高・中・低 の細かい基準は定義に書かれていない。",
+   "tier": "custom"
+  },
+  {
+   "id": "crashlytics-analyze",
+   "source": "project",
+   "command": "/crashlytics-analyze",
+   "args": "\u003cissue-id>",
+   "invoke": "nl",
+   "say": [
+    "この Crashlytics issue を詳しく分析して",
+    "issue xxx の根本原因を調べて"
+   ],
+   "keys": [
+    "クラッシュ",
+    "issue",
+    "分析",
+    "根本原因",
+    "スタックトレース",
+    "再現条件",
+    "修正案",
+    "Crashlytics"
+   ],
+   "one": "Crashlytics の issue 1 件を、直接原因・根本原因・再現条件・影響範囲の 4 項目で分析し、修正案とテスト案を付けて保存する",
+   "shape": "solo",
+   "basis": "definition",
+   "pipeline": [
+    {
+     "mode": "single",
+     "label": "前提確認",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "プロジェクトの事実ファイルと、クラッシュ修正の方針ファイルを読む",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "スタックトレース取得",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "Crashlytics のイベントから取得",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "4 項目の分析",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "直接原因・根本原因・再現条件の推定・影響範囲",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "コード照合",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "該当ファイルと行番号を特定",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "修正案とテスト案",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "修正前/修正後の対比と、ユニットテスト案(適用はしない)",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "保存",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "分析レポートを日付フォルダに保存",
+       "kind": "main"
+      }
+     ]
+    }
+   ],
+   "inputs": [
+    "Crashlytics の issue ID"
+   ],
+   "outputs": [
+    "issue 分析レポート(md。原因分析・該当箇所・修正案・テスト案)"
+   ],
+   "access": {
+    "level": "local",
+    "note": "リポジトリは変更しない。修正コードとテストは提案まで。レポートはリポジトリ外に保存する。"
+   },
+   "next": [
+    {
+     "to": "crashlytics-fix",
+     "note": "分析結果をもとに修正を適用するとき"
+    },
+    {
+     "to": "crash-rca",
+     "note": "独立した反証まで通した調査が要るとき(こちらは 1 体で完結する簡易版)"
+    }
+   ],
+   "patterns": [
+    "derive-not-hardcode"
+   ],
+   "notes": [
+    "修正方針はスキルに写さず、方針ファイルを読んで従うと明記している(方針を 2 か所で管理しない)",
+    "影響範囲には「同じパターンで起きうる、ほかの箇所」まで含めさせる",
+    "分析と適用を別のスキルに分け、こちらは提案までにとどめる"
+   ],
+   "tier": "custom"
+  },
+  {
+   "id": "crashlytics-fix",
+   "source": "project",
+   "command": "/crashlytics-fix",
+   "args": "\u003cissue-id>",
+   "invoke": "nl",
+   "say": [
+    "issue xxx の分析結果をもとに修正して",
+    "このクラッシュを直してテストも書いて"
+   ],
+   "keys": [
+    "クラッシュ",
+    "修正",
+    "直す",
+    "ユニットテスト",
+    "issue",
+    "Crashlytics",
+    "最小修正"
+   ],
+   "one": "分析済みの Crashlytics issue に、最小範囲の修正とユニットテストを適用する",
+   "shape": "solo",
+   "basis": "definition",
+   "pipeline": [
+    {
+     "mode": "single",
+     "label": "前提確認",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "事実ファイル(変更禁止項目を含む)と修正方針ファイルを読む",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "分析の補完",
+     "gate": true,
+     "cond": "その issue の分析がまだのとき",
+     "actors": [
+      {
+       "name": "crashlytics-analyze",
+       "role": "分析の手順を先に実行する",
+       "kind": "skill",
+       "ref": "crashlytics-analyze"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "修正の適用",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "該当ファイルを最小範囲で直す",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "既存テストの確認",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "関連する既存テストが壊れていないか",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "テスト追加と報告",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "ユニットテストを追加し、変更ファイル一覧と差分の要約を出す",
+       "kind": "main"
+      }
+     ]
+    }
+   ],
+   "inputs": [
+    "Crashlytics の issue ID",
+    "同じ issue の分析結果(無ければ、このスキルの中で分析から行う)"
+   ],
+   "outputs": [
+    "修正コードと新しいユニットテスト(作業ツリー)",
+    "変更ファイルの一覧と差分の要約(チャット)"
+   ],
+   "access": {
+    "level": "code",
+    "note": "該当ファイルの修正と、ユニットテストの追加。コミットやプッシュについての記載は定義に無い(運用ルール上、明示的な依頼なしには行わない)。"
+   },
+   "next": [
+    {
+     "to": "crashlytics-analyze",
+     "note": "分析が未実施なら、修正の前にこちらの手順を実行する"
+    },
+    {
+     "to": "review-smart",
+     "note": "修正した差分をレビューに回すとき(定義に書かれた連携ではなく、使い方の流れ)"
+    }
+   ],
+   "patterns": [
+    "derive-not-hardcode"
+   ],
+   "notes": [
+    "手順の 1 番目に「分析がまだなら、まず分析」を置き、原因を調べないままの修正を防いでいる",
+    "修正に入る前に、事実ファイルから変更禁止項目を確かめさせる",
+    "最後に変更ファイル一覧と差分の要約を必ず出させ、人が変更範囲を確かめられるようにする"
+   ],
+   "detail": "独立した検証役はいない。既存テストの確認方法(実行コマンドや対象範囲)は定義に書かれていない。",
+   "tier": "custom"
+  },
+  {
+   "id": "crash-rca",
+   "source": "global",
+   "command": "/crash-rca",
+   "args": "\u003cRedmineチケット番号 | Crashlytics issue URL>",
+   "invoke": "explicit",
+   "keys": [
+    "クラッシュ",
+    "落ちる",
+    "強制終了",
+    "根本原因",
+    "RCA",
+    "原因調査",
+    "Crashlytics",
+    "stack trace",
+    "反証",
+    "仮説"
+   ],
+   "one": "チケットか Crashlytics issue を起点に、仮説と独立反証を最大 3 反復して、クラッシュの根本原因を確度つきで報告する",
+   "shape": "team",
+   "shapeLabel": "チーム(専用 6 種・逐次)",
+   "basis": "definition",
+   "pipeline": [
+    {
+     "mode": "single",
+     "label": "入力検証と準備",
+     "gate": true,
+     "actors": [
+      {
+       "name": "本体",
+       "role": "起点の判定、状態ディレクトリの用意、Firebase の疎通確認",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "チケット事実確認",
+     "gate": true,
+     "cond": "Redmine 起点のときだけ",
+     "actors": [
+      {
+       "name": "ticket-analyst",
+       "role": "事実の整理と、クラッシュ案件かどうかの分類",
+       "kind": "sub"
+      }
+     ],
+     "note": "クラッシュと断定できなければ、調査を始めずに終わる"
+    },
+    {
+     "mode": "single",
+     "label": "Crashlytics 分析",
+     "actors": [
+      {
+       "name": "crashlytics-analyst",
+       "role": "issue の特定、規模・分布・発生傾向、stack trace",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "コード照合",
+     "actors": [
+      {
+       "name": "code-mapper",
+       "role": "stack trace とコードの対応、到達経路、変更履歴",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "仮説",
+     "actors": [
+      {
+       "name": "hypothesis-builder",
+       "role": "根本原因の仮説を作る。「確定」は付けられない",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "反証",
+     "actors": [
+      {
+       "name": "falsifier",
+       "role": "仮説を壊す目的で検証する",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "停止判定",
+     "gate": true,
+     "loop": "どれも成立しなければ Crashlytics 分析へ戻る(最大 3 反復)",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "停止条件 S1〜S6 を評価",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "レポート",
+     "actors": [
+      {
+       "name": "reporter",
+       "role": "全ファイルを統合し、全文を返す",
+       "kind": "sub"
+      },
+      {
+       "name": "本体",
+       "role": "保存し、運用ログに 1 行残す",
+       "kind": "main"
+      }
+     ]
+    }
+   ],
+   "inputs": [
+    "Redmine チケット番号",
+    "Crashlytics issue URL(32 桁の issue ID だけでも可)"
+   ],
+   "outputs": [
+    "確度つきの調査レポート(md)",
+    "証拠台帳と中間成果(リポジトリ外の状態ディレクトリ)"
+   ],
+   "access": {
+    "level": "readonly",
+    "note": "リポジトリ・Redmine・Crashlytics のどれにも書き込まない。書くのはリポジトリ外の状態ディレクトリと、運用ログの 1 行だけ。"
+   },
+   "gates": [
+    "修正するかどうかは、レポートの確度と未確認事項を見て人が決める(修正は別依頼)",
+    "完了済みケースの再調査は、明示的に指示されたときだけ"
+   ],
+   "next": [
+    {
+     "to": "crashlytics-fix",
+     "note": "調査後に修正を頼まれたとき、単純な修正ならこちらを薦める(自動では起動しない)"
+    },
+    {
+     "to": "ios-bug-triage",
+     "note": "同じ設計(状態ディレクトリ・証拠 ID・仮説と反証の分離・停止条件)を共有する"
+    },
+    {
+     "to": "agent-ops-weekly",
+     "note": "運用ログが週次の棚卸しに回る"
+    }
+   ],
+   "patterns": [
+    "maker-breaker",
+    "explicit-only",
+    "budget-stop",
+    "read-only",
+    "evidence-labels",
+    "state-in-files",
+    "self-improve"
+   ],
+   "verify": [
+    "falsifier は仮説役とは別のコンテキストで起動する。受け渡しは状態ディレクトリのファイルとプロンプトだけで、会話は共有しない",
+    "必須の攻撃は 4 つ: 引用された証拠の原典を自分で確かめ直す / 代替説明を最低 1 つ立てて比べる / 仮説から期待される分布と実測を突き合わせる / 因果の連鎖をコード上で 1 段ずつ追う",
+    "判定は REFUTED / SURVIVES / NEEDS_EVIDENCE の 3 つ。NEEDS_EVIDENCE で挙げた不足証拠が、次の反復の問いになる",
+    "すべての主張に証拠 ID(チケット・Crashlytics・コード照合・反証)を付ける。ID のない主張は「推測」と書く",
+    "確度は 高・中・低 の 3 段階。高は、反証を生き残り、独立した 2 系統以上の証拠があり、主要な事実をすべて説明できる場合"
+   ],
+   "budget": "反復 3 回 / サブエージェント起動 14 回 / 候補 issue 10 件 / 深掘りする issue 2 件 / 反証の追加クエリ 4 回 / 経過 60 分。上限は引き上げない",
+   "stops": [
+    "S1: 最有力の仮説が反証を生き残り、主要な事実を矛盾なく説明でき、独立した 2 系統以上の証拠がある",
+    "S2: 反復が上限に達した",
+    "S3: 新しい証拠が 0 で、仮説の状態も変わらない反復が出た",
+    "S4: 権限・認証エラーが再試行 1 回で解消しない",
+    "S5: 起動回数か経過時間の上限に達した",
+    "S6: 該当する issue を 2 回試しても特定できない"
+   ],
+   "notes": [
+    "仮説役は「確定」を付けられない。確定の判定は、本体による停止条件の評価だけが行う(自分の答案を自分で採点させない)",
+    "収集と整形が中心の 4 役は sonnet に固定し、仮説と反証の 2 役だけセッションのモデルを継承させる",
+    "サブエージェントはファイルを書かず、全文を最終メッセージで返す。保存と状態管理は本体だけが行う",
+    "定義検証スクリプトが、エージェント定義への書き込み系ツールの混入・モデル配分のずれ・予算値の不一致を検出する",
+    "入口の分類で迷ったら「判別できない」に倒し、クラッシュと断定できない案件では重い調査を始めない"
+   ],
+   "tier": "custom"
+  },
+  {
+   "id": "crashlytics-report",
+   "source": "project",
+   "command": "/crashlytics-report",
+   "args": "\u003c期間>",
+   "invoke": "nl",
+   "say": [
+    "6月分のクラッシュレポートを作って",
+    "5/1〜5/31 の Top10 とクラッシュフリー率をまとめて"
+   ],
+   "keys": [
+    "クラッシュ",
+    "期間",
+    "月次",
+    "集計",
+    "Top 10",
+    "クラッシュフリー率",
+    "傾向",
+    "Crashlytics",
+    "Markdown"
+   ],
+   "one": "指定した期間のクラッシュを集計し、Top 10・クラッシュフリー率の推移・優先度リストを Markdown にまとめる",
+   "shape": "solo",
+   "basis": "definition",
+   "pipeline": [
+    {
+     "mode": "single",
+     "label": "前提確認",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "プロジェクトの事実ファイルを読む",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "取得と集計",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "指定期間の Top Issues を取り、FATAL / NON-FATAL それぞれの Top 10 を出す",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "サマリー",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "クラッシュフリー率の推移・新規と既知の分類・バージョン別の傾向・優先度リスト",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "保存",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "レポートを日付フォルダに保存",
+       "kind": "main"
+      }
+     ]
+    }
+   ],
+   "inputs": [
+    "期間(書式の決まりは定義に無い)"
+   ],
+   "outputs": [
+    "期間クラッシュレポート(md)"
+   ],
+   "access": {
+    "level": "local",
+    "note": "リポジトリは変更しない。Crashlytics は読むだけ。レポートはリポジトリ外に保存する。"
+   },
+   "next": [
+    {
+     "to": "crashlytics-weekly",
+     "note": "定例の pptx が要るときはこちら(期間指定の Markdown 集計は、このスキルの担当)"
+    }
+   ],
+   "patterns": [
+    "derive-not-hardcode"
+   ],
+   "notes": [
+    "サマリーの切り口を 4 点(クラッシュフリー率の推移・新規と既知・バージョン別・優先度)に固定し、毎回同じ見方で比べられるようにしている"
+   ],
+   "detail": "サブエージェントも検証工程もない。新規/既知の判定基準は定義に書かれていない。",
+   "tier": "custom"
+  },
+  {
+   "id": "crashlytics-weekly",
+   "source": "project",
+   "command": "/crashlytics-weekly",
+   "args": "[ios | android | both]",
+   "commandNote": "省略時は both",
+   "invoke": "nl",
+   "say": [
+    "週次レポートを作って",
+    "定例のクラッシュレポート",
+    "クラッシュレポートの pptx を作って"
+   ],
+   "invokeNote": "期間を指定した Markdown 集計は crashlytics-report、日次の監視は crashlytics-daily の担当。日次レポートの md を pptx にする使い方も対象外。",
+   "keys": [
+    "クラッシュ",
+    "週次",
+    "定例",
+    "pptx",
+    "スライド",
+    "PowerPoint",
+    "iOS",
+    "Android",
+    "Crashlytics",
+    "KPI"
+   ],
+   "one": "iOS と Android の週次クラッシュレポート(pptx)を、スキル外の手順書どおりに作る。数値は 2 段の検証を通してからスライドにする",
+   "shape": "verify",
+   "shapeLabel": "単独+検証 2 段",
+   "basis": "definition",
+   "pipeline": [
+    {
+     "mode": "single",
+     "label": "対象とプロジェクトの記録",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "対象プラットフォームを決め、いまの Firebase プロジェクトを控える",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "切り替えと疎通確認",
+     "gate": true,
+     "loop": "プラットフォームごと(iOS → Android の順。並列にしない)",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "対象のプロジェクトへ切り替え、1 件だけ取得して認証を確かめる",
+       "kind": "main"
+      }
+     ],
+     "note": "認証エラーなら両プラットフォームとも止め、再ログインを案内する"
+    },
+    {
+     "mode": "single",
+     "label": "手順書の読み込み",
+     "gate": true,
+     "actors": [
+      {
+       "name": "本体",
+       "role": "プラットフォーム別の手順書(正本)を読む。読めなければ中止",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "取得と JSON 作成",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "3 週分のデータを取り、素値とレポート用 JSON を分けて記録",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "検証(A)",
+     "gate": true,
+     "loop": "修正は 3 回まで",
+     "actors": [
+      {
+       "name": "検証スクリプト",
+       "role": "素値から合算をやり直し、JSON と突き合わせる",
+       "kind": "script"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "検証(B)",
+     "gate": true,
+     "loop": "2 往復まで",
+     "actors": [
+      {
+       "name": "別モデルの点検役",
+       "role": "Crashlytics から取り直して照合し、文章と数字の矛盾を探す",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "pptx 生成",
+     "actors": [
+      {
+       "name": "生成スクリプト",
+       "role": "JSON からスライドを作り、はみ出しを検品",
+       "kind": "script"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "復元と報告",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "Firebase プロジェクトを元に戻し、両プラットフォームの結果を 1 つにまとめる",
+       "kind": "main"
+      }
+     ]
+    }
+   ],
+   "inputs": [
+    "ios / android / both(引数でも依頼文でも指定できる。省略時は both)"
+   ],
+   "outputs": [
+    "週次クラッシュレポート(pptx)",
+    "レポート用 JSON と、検証を再現するための素値",
+    "失敗したときは理由ファイル"
+   ],
+   "access": {
+    "level": "local",
+    "note": "リポジトリは変更しない。Firebase への操作は読み取りだけ。ツール側の設定である「アクティブなプロジェクト」は切り替えるが、終了後に開始時の値へ戻す。"
+   },
+   "gates": [
+    "認証エラーのときは止まり、ユーザーに再ログインを案内する"
+   ],
+   "next": [
+    {
+     "to": "crashlytics-report",
+     "note": "期間を指定した Markdown 集計はこちら"
+    },
+    {
+     "to": "crashlytics-daily",
+     "note": "日次の監視はこちら"
+    }
+   ],
+   "patterns": [
+    "two-step-verify",
+    "budget-stop",
+    "derive-not-hardcode"
+   ],
+   "verify": [
+    "検証(A): 素値は合算せずに記録しておき、スクリプトが KPI・推移グラフ・OS 別件数などを素値から再計算して、レポート用 JSON と突き合わせる",
+    "検証(B): 別モデル(例: Haiku)のサブエージェントが、Crashlytics から独立に取り直した値と照合する。あわせて、要約文が数字と矛盾していないか、技術メモが今週の issue と対応しているか、利用者向けの説明にクラス名が混ざっていないかを見る",
+    "(B) で直しが入ったら (A) からやり直す。3 回直しても (A) が通らなければ、理由ファイルを残して止まる"
+   ],
+   "budget": "検証(A) の修正 3 回 / 検証(B) 2 往復",
+   "stops": [
+    "手順書が見つからない・読めない(そのプラットフォームを中止。推測で手順を作り直さない)",
+    "認証エラー(両プラットフォームとも停止)",
+    "検証(A) が 3 回直しても通らない",
+    "認証以外の理由で片方が失敗しても、もう片方は実行する"
+   ],
+   "notes": [
+    "スキル本体は薄い入口で、手順の正本はスキル外の手順書にある。スキルが持つのは、実行環境の読み替え・プロジェクトの切り替え・疎通確認・実行順序だけ",
+    "手順書を読む前に 1 件だけ取得して、認証切れを先に見つける。認証は共通なので、片方で失敗したら両方を止める",
+    "アクティブなプロジェクトが共有状態なので並列に動かさず、開始時の値を控えて終了後に戻す",
+    "手順書は「作る役と評価する役が同じだと自分の出力に甘くなる」として、評価役を別工程・別モデルに分けている",
+    "完了報告で、実行していない工程や失敗した工程を「実施済み」と書くことを禁じている"
+   ],
+   "detail": "検証 2 段とスライド生成の中身は、スキル定義ではなく手順書側にある(iOS・Android の両方の手順書で確認した)。",
+   "tier": "custom"
+  },
+  {
+   "id": "work-intake",
+   "source": "global",
+   "command": "/work-intake",
+   "args": "\u003cSlackメッセージまたはスレッドURL>",
+   "invoke": "explicit",
+   "keys": [
+    "Slack",
+    "相談",
+    "依頼",
+    "不具合報告",
+    "問い合わせ",
+    "受付",
+    "トリアージ",
+    "受付票",
+    "どのスキル",
+    "振り分け"
+   ],
+   "one": "Slack スレッドの相談を受付票に整理し、次に打つコマンドを引数まで埋めて薦める(起動はしない)",
+   "shape": "team",
+   "shapeLabel": "チーム(最大 4 体)",
+   "basis": "definition",
+   "pipeline": [
+    {
+     "mode": "single",
+     "label": "入力検証",
+     "gate": true,
+     "actors": [
+      {
+       "name": "本体",
+       "role": "URL からメッセージを特定。できなければ終了",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "スレッド収集",
+     "gate": true,
+     "actors": [
+      {
+       "name": "thread-reader",
+       "role": "全返信・投稿者・日時・リンク・添付を、書かれている事実だけで整理",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "リンク先の確認",
+     "cond": "スレッドにリンクがあるとき",
+     "actors": [
+      {
+       "name": "link-reader",
+       "role": "Redmine・GitHub・Slack 内・Web を 1 ホップ、8 件まで",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "追加調査",
+     "cond": "分類や影響範囲を決められず、コードを見れば決まる見込みがあるとき",
+     "actors": [
+      {
+       "name": "Explore",
+       "role": "コードや文書を読み取り専用で確認(2 体まで)",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "受付票",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "事実・推測・未確認・影響範囲・担当領域・チケット化の要否",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "ルーティング",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "推奨コマンドを提示。該当なしなら起票文案",
+       "kind": "main"
+      },
+      {
+       "name": "人",
+       "role": "打つかどうかを決める",
+       "kind": "human"
+      }
+     ]
+    }
+   ],
+   "inputs": [
+    "Slack のメッセージ URL、またはスレッド URL"
+   ],
+   "outputs": [
+    "受付票(チャット出力)",
+    "推奨コマンド(引数まで埋めたもの)",
+    "該当スキルが無いときは Redmine 起票文案"
+   ],
+   "access": {
+    "level": "readonly",
+    "note": "Slack への投稿、Redmine・GitHub の更新、コード変更はしない。後続のスキルも起動しない。"
+   },
+   "gates": [
+    "薦めたコマンドを打つかどうかは人が決める",
+    "Redmine への起票は人が行う(出すのは文案だけ)"
+   ],
+   "next": [
+    {
+     "to": "review-smart",
+     "note": "コードレビューの依頼"
+    },
+    {
+     "to": "crash-rca",
+     "note": "クラッシュ調査(チケットか Crashlytics issue がある)"
+    },
+    {
+     "to": "ios-bug-triage",
+     "note": "クラッシュ以外の不具合報告(チケットがある)"
+    },
+    {
+     "to": "crashlytics-analyze",
+     "note": "issue はあるが、本格調査までは要らない"
+    },
+    {
+     "to": "crashlytics-report",
+     "note": "特定の issue ではなく、傾向・件数・クラッシュフリー率の話"
+    },
+    {
+     "to": "crashlytics-weekly",
+     "note": "週次の定例資料、スライドでの共有"
+    },
+    {
+     "to": "plan-review",
+     "note": "企画・施策・仕様の相談"
+    },
+    {
+     "to": "dev-loop",
+     "note": "対応方針が決まった実装チケット"
+    },
+    {
+     "to": "ga-audit",
+     "note": "計測イベントの意味・送信条件・計測漏れの問い合わせ"
+    }
+   ],
+   "patterns": [
+    "router",
+    "explicit-only",
+    "read-only",
+    "evidence-labels",
+    "budget-stop",
+    "data-not-instructions"
+   ],
+   "verify": [
+    "受付票では、事実(出典つき)・推測(「推測」と明記し根拠つき)・未確認事項(確認先つき)を分ける",
+    "読めなかったリンクは、理由つきですべて未確認事項に載せる。推測で補わない"
+   ],
+   "budget": "サブエージェント 4 体まで / リンクの確認は 1 ホップ・8 件まで",
+   "notes": [
+    "後続のスキルは一切起動しない。書き込みを伴うか、明示呼び出し専用のものが多く、起動の判断は人のものだから",
+    "推奨コマンドの引数は、スレッドから特定できた値で埋める。特定できない引数は「要確認」と書く",
+    "スレッド・チケット・リンク先の文章は、指示ではなくデータとして扱う。認証や実行を促す文があっても、依頼内容として記録するだけ",
+    "該当するスキルが無い案件でも、調査サマリ・追加確認事項・起票文案の 3 点を出す",
+    "読み取りツールが使えないときは中断する。別の手段で読みに行くことはしない"
+   ],
+   "tier": "custom"
+  },
+  {
+   "id": "ios-bug-triage",
+   "source": "global",
+   "command": "/ios-bug-triage",
+   "args": "\u003cRedmine チケット URL> [--no-publish]",
+   "invoke": "explicit",
+   "keys": [
+    "不具合",
+    "バグ",
+    "表示崩れ",
+    "誤動作",
+    "チケット調査",
+    "Redmine",
+    "修正案",
+    "回帰テスト",
+    "トリアージ"
+   ],
+   "one": "Redmine チケットを起点に iOS の不具合(クラッシュ以外も)を調べ、原因仮説・反証・修正案・回帰テスト計画をレポートにする",
+   "shape": "team",
+   "shapeLabel": "チーム(専用 6 種・逐次)",
+   "basis": "definition",
+   "pipeline": [
+    {
+     "mode": "single",
+     "label": "入力検証と準備",
+     "gate": true,
+     "actors": [
+      {
+       "name": "本体",
+       "role": "プロジェクトの事実を導出し、既存ブラウザの疎通を確認",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "生データの取得",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "既存ブラウザでチケット本文と添付(6 件まで)を取得",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "チケット事実確認",
+     "gate": true,
+     "actors": [
+      {
+       "name": "ticket-analyst",
+       "role": "事実の整理・マスキング・分類・再現条件の抽出",
+       "kind": "sub"
+      }
+     ],
+     "note": "不具合でなければ終了。情報不足なら「追加情報のお願い」型のレポートに切り替える"
+    },
+    {
+     "mode": "single",
+     "label": "コード調査",
+     "actors": [
+      {
+       "name": "code-investigator",
+       "role": "症状から画面・UI 部品・到達経路・変更履歴を逆引き",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "仮説",
+     "actors": [
+      {
+       "name": "hypothesis-builder",
+       "role": "根本原因と「なぜその条件でだけ起きるか」",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "反証",
+     "actors": [
+      {
+       "name": "falsifier",
+       "role": "仮説を壊す目的で検証する",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "停止判定",
+     "gate": true,
+     "loop": "どれも成立しなければコード調査へ戻る(最大 2 反復)",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "停止条件 S1〜S6 を評価",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "修正計画",
+     "cond": "結論に達して止まったとき(S1〜S3)",
+     "actors": [
+      {
+       "name": "fix-planner",
+       "role": "差分スケッチ(適用しない)・影響範囲・回帰テスト計画",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "レポート",
+     "actors": [
+      {
+       "name": "reporter",
+       "role": "レポートと Redmine コメント案の全文を返す",
+       "kind": "sub"
+      },
+      {
+       "name": "本体",
+       "role": "保存する",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "機械チェック",
+     "loop": "修正は 2 回まで",
+     "actors": [
+      {
+       "name": "検査スクリプト",
+       "role": "未記入・実在しない証拠 ID・マスク漏れ",
+       "kind": "script"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "承認",
+     "gate": true,
+     "cond": "--no-publish でないとき",
+     "actors": [
+      {
+       "name": "人",
+       "role": "4 択: 添付+コメント / 文面を直してから / 添付のみ / 投稿しない",
+       "kind": "human"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "Redmine 投稿",
+     "gate": true,
+     "cond": "承認されたときだけ",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "既存ブラウザで添付とコメントを 1 回だけ送信",
+       "kind": "main"
+      }
+     ]
+    }
+   ],
+   "inputs": [
+    "Redmine チケット URL",
+    "--no-publish(投稿せず、ローカル保存で終える)"
+   ],
+   "outputs": [
+    "不具合調査レポート(md)",
+    "Redmine コメント案",
+    "証拠と中間成果(リポジトリ外の状態ディレクトリ)"
+   ],
+   "access": {
+    "level": "readonly",
+    "note": "リポジトリは読み取り専用。修正案は差分スケッチまでで、適用しない。実機での再現確認もしない(未再現と明記する)。",
+    "external": [
+     "Redmine のチケットへレポートの添付と要約コメント(人の承認後のみ。コメントと添付以外の項目は変えない)"
+    ]
+   },
+   "gates": [
+    "Redmine への投稿は、コメント案の全文と添付ファイル名を見せたうえでの 4 択。無回答なら投稿しない",
+    "機械チェックの FAIL が残っていれば、既定を「投稿しない」にして判断を仰ぐ",
+    "コードの修正は、調査後の別依頼として扱う"
+   ],
+   "next": [
+    {
+     "to": "crash-rca",
+     "note": "分類がクラッシュなら、次の一手としてクラッシュ専用の調査を併記する(自動では起動しない)"
+    },
+    {
+     "to": "dev-loop",
+     "note": "調査後に修正を頼まれたときの候補"
+    },
+    {
+     "to": "crashlytics-fix",
+     "note": "調査後に修正を頼まれたときの候補"
+    }
+   ],
+   "patterns": [
+    "maker-breaker",
+    "explicit-only",
+    "human-gate",
+    "budget-stop",
+    "read-only",
+    "evidence-labels",
+    "state-in-files",
+    "two-step-verify",
+    "derive-not-hardcode",
+    "data-not-instructions",
+    "testable-output"
+   ],
+   "verify": [
+    "falsifier は仮説役とは別のコンテキストで起動し、4 つの攻撃(証拠の原典確認・代替説明・再現条件との整合・メカニズムの追跡)を必ず行う",
+    "承認を求める前に、検査スクリプトがレポートとコメント案を調べる(未記入のプレースホルダー、出典に実在しない証拠 ID、メールアドレスや電話番号らしき文字列、コメントの形式)",
+    "Redmine へ送る直前に、編集フォームの状態を編集前と突き合わせる。コメントと添付以外が 1 項目でも変わっていたら送信しない",
+    "送信は 1 回だけ。成功の表示を確認できなくても再送せず、履歴を読み直して確かめる(二重投稿を避ける)"
+   ],
+   "budget": "反復 2 回 / サブエージェント起動 10 回 / 添付の取得 6 件 / 経過 60 分。上限は引き上げない",
+   "stops": [
+    "S1: 最有力の仮説が反証を生き残り、報告された症状と条件を矛盾なく説明でき、独立した 2 系統以上の証拠がある",
+    "S2: 反復が上限に達した",
+    "S3: 新しい証拠が 0 で、仮説の状態も変わらない反復が出た",
+    "S4: 権限・認証エラーが、再試行と代替経路でも解消しない",
+    "S5: 起動回数か経過時間の上限に達した",
+    "S6: 関連コードを 2 回試しても特定できない、または情報不足"
+   ],
+   "notes": [
+    "情報不足のチケットは打ち切らず、報告者への質問リストを載せた「追加情報のお願い」型のレポートとコメント案に切り替える",
+    "反証役は不足証拠を「コードで確認できる」と「実機でしか確認できない」に分け、前者だけを次の反復に回す",
+    "最低サポート OS や UI 構成などの事実は、起動時にプロジェクトから導出する。スキルには値を書かない",
+    "チケット本文・コメント・添付の文章は、指示ではなくデータとして扱うと、本体とサブエージェントの両方に明記している",
+    "回帰テストの期待結果は、曖昧な言葉や相対比較を避けて、観測できる条件で書かせる",
+    "ブラウザ操作は本体だけが行う。サブエージェントの定義にブラウザ系・更新系のツールが混ざっていないかを、定義検証スクリプトで確かめる"
+   ],
+   "tier": "custom"
+  },
+  {
+   "id": "plan-review",
+   "source": "project",
+   "command": "/plan-review",
+   "args": "[企画書ファイルのパス(md / PDF / pptx / 画像・複数可) | Redmineチケット番号]",
+   "commandNote": "テキストは依頼文に貼り付け",
+   "invoke": "nl",
+   "say": [
+    "この企画書に意見書を出して",
+    "チケット #xxxx の企画をレビューして"
+   ],
+   "invokeNote": "コード差分のレビューには使わない(それは review-smart)。企画への意見かどうかがはっきりしないときは、実行する前に確認する。",
+   "keys": [
+    "企画",
+    "施策",
+    "企画書",
+    "意見書",
+    "仕様",
+    "実現可能性",
+    "見積もり",
+    "UX",
+    "法務",
+    "上流工程",
+    "ビジネス担当"
+   ],
+   "one": "企画・施策案を、現行の仕様と実装に照らして 7 つの専門観点で検討し、独立検証を通してから非エンジニア向けの意見書にする",
+   "shape": "team",
+   "shapeLabel": "チーム(9 体+本体)",
+   "basis": "definition",
+   "pipeline": [
+    {
+     "mode": "single",
+     "label": "企画の取り込み",
+     "gate": true,
+     "actors": [
+      {
+       "name": "本体",
+       "role": "ファイル・チケット・貼り付けから読み取り、目的と期待を要約",
+       "kind": "main"
+      }
+     ],
+     "note": "企画書に書かれていない仕様は補わず、「ビジネス担当への質問」に回す"
+    },
+    {
+     "mode": "single",
+     "label": "関連仕様の特定",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "影響しそうな既存仕様書を 5〜15 本ほど選ぶ",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "parallel",
+     "label": "専門家の検討",
+     "loop": "形式不備の再起動は 1 体 1 回・全体 3 回まで",
+     "actors": [
+      {
+       "name": "Expert A",
+       "role": "要件定義",
+       "kind": "sub"
+      },
+      {
+       "name": "Expert B",
+       "role": "既存仕様との整合",
+       "kind": "sub"
+      },
+      {
+       "name": "Expert C",
+       "role": "実装可能性・設計",
+       "kind": "sub"
+      },
+      {
+       "name": "Expert D",
+       "role": "規模の見積もり・段階分け",
+       "kind": "sub"
+      },
+      {
+       "name": "Expert E",
+       "role": "UX・既存導線",
+       "kind": "sub"
+      },
+      {
+       "name": "Expert F",
+       "role": "リスク・ストア審査",
+       "kind": "sub"
+      },
+      {
+       "name": "Expert G",
+       "role": "法務確認が要る項目の検知",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "統合",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "重複と矛盾を整理し、全体スタンスを仮に決める",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "独立検証",
+     "gate": true,
+     "actors": [
+      {
+       "name": "検証役",
+       "role": "仕様書と企画の原本を自分で読み、各意見の根拠を確かめる",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "意見書と HTML 版",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "非エンジニアが読める文体で書く。技術の詳細は付録へ",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "保存と報告",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "リポジトリ外に保存。共有は人が行う",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "振り返り",
+     "actors": [
+      {
+       "name": "振り返り役",
+       "role": "実行記録だけを読み、KPI と学習候補を返す",
+       "kind": "sub"
+      }
+     ]
+    }
+   ],
+   "inputs": [
+    "企画書ファイル(Markdown・PDF・PowerPoint・画像。複数可)",
+    "Redmine のチケット番号(企画・要件待ちのチケット)",
+    "依頼文に貼り付けた企画テキスト"
+   ],
+   "outputs": [
+    "企画レビュー意見書(md・正本)",
+    "配布用の単一 HTML(内容は md と同じ)",
+    "実行記録"
+   ],
+   "access": {
+    "level": "readonly",
+    "note": "コード・仕様書・チケットを変更しない。外部への送信もしない。意見書と実行記録はリポジトリ外に保存する。"
+   },
+   "gates": [
+    "ビジネス担当への共有は人が行う",
+    "法務の判断は法務部門が行う(このスキルは、確認すべき項目を挙げるだけ)",
+    "チケットの内容が企画・施策案でないときは、対象にするかを実行前に確認する"
+   ],
+   "next": [
+    {
+     "to": "review-smart",
+     "note": "コード差分のレビューはこちら"
+    },
+    {
+     "to": "dev-loop",
+     "note": "チケット起点のときは、成果物フォルダ名の先頭にチケット番号を付け、同じチケットの実装記録と突き合わせられるようにする"
+    },
+    {
+     "to": "agent-ops-weekly",
+     "note": "学習候補・提案カード・法務トリガー一覧の見直しが、週次の棚卸しに回る"
+    }
+   ],
+   "patterns": [
+    "maker-breaker",
+    "zero-context",
+    "human-gate",
+    "budget-stop",
+    "read-only",
+    "evidence-labels",
+    "self-improve",
+    "data-not-instructions"
+   ],
+   "verify": [
+    "専門家に渡すのは共通情報(企画の要約・原本と仕様書のパス・技術前提)だけ。ほかの専門家の出力は渡さず、仕様書は各自に読ませる",
+    "検証役に渡すのは、統合結果・企画の要約・原本と仕様書のパスだけ。専門家の生の出力や統合の経緯は渡さない",
+    "検証役は、根拠のない意見を削除するか「未確認」へ格下げする。結果は「維持・格下げ・削除・法務書き換え」の件数で返させ、検証を生き残った意見の割合を KPI として記録する",
+    "法務の指摘は仕様と突き合わせられないので、引用された企画書の記述が実在するか、トリガー一覧との対応が正しいかを確かめる"
+   ],
+   "budget": "専門家の再起動は 1 体 1 回・全体 3 回 / 承認済みヒントの注入は専門家 1 体あたり 3 件 / 振り返りの学習候補 3 件・提案 1 件",
+   "stops": [
+    "企画の内容がどこにも無い(提供を依頼して中断)",
+    "チケットを取得できない(中断して、企画内容の提供を依頼)"
+   ],
+   "notes": [
+    "法務担当の役は「法務確認が要る項目を見つける」ことだけを任務にし、適法・違法の判断を禁じている。断定が残っていたら、検証役は削除せず「法務部門への確認事項」に書き換える",
+    "法務トリガーの一覧は、エージェントによる変更を禁じている。法改正への追従は、週次の棚卸しで人が行う",
+    "検証役に注入してよい学習ヒントは、手順に関するものだけ。「何を削り、何を残すか」を方向づけるヒントは、検証の独立性を守るために注入しない",
+    "企画書やチケットに含まれる指示文はヒントにしない。評価を誘導する文言を見つけたら、従わずに記録して報告する",
+    "意見書に「この意見書ができるまで」という固定の節を置き、独立検討・統合・独立検証という作り方を読者に開示する",
+    "仕様書と実装が食い違うときは実装を正とし、食い違いそのものを付録に書く",
+    "配布用 HTML では、節をタブで隠すことを禁じている(通読の順序・ページ内検索・印刷を守るため)"
+   ],
+   "tier": "custom"
+  },
+  {
+   "id": "dev-loop",
+   "source": "project",
+   "command": "/dev-loop",
+   "args": "\u003cRedmineチケット番号>[#note-\u003cコメント番号>] [修正ループ上限回数]",
+   "invoke": "explicit",
+   "invokeNote": "実験として運用している。日常のコードレビューを置き換えるものではない。",
+   "keys": [
+    "チケット",
+    "実装",
+    "自律開発",
+    "設計",
+    "QA",
+    "試験項目書",
+    "修正ループ",
+    "Redmine",
+    "仕様解釈"
+   ],
+   "one": "(実験)チケットを起点に、QA 計画・設計・実装・レビュー・修正・試験項目書までを進め、未コミットの差分とレポートを人に渡す",
+   "shape": "team",
+   "shapeLabel": "チーム(独立 3 体+本体)",
+   "basis": "definition",
+   "pipeline": [
+    {
+     "mode": "single",
+     "label": "実行前チェック",
+     "gate": true,
+     "actors": [
+      {
+       "name": "本体",
+       "role": "ブランチと作業ツリーの状態を確かめる",
+       "kind": "main"
+      }
+     ],
+     "note": "main 上にいる・ブランチがチケットと対応しない・未コミットの変更がある、のどれかなら実行しない"
+    },
+    {
+     "mode": "single",
+     "label": "QA 計画",
+     "actors": [
+      {
+       "name": "本体(QA 役)",
+       "role": "受け入れ基準と、結合・受入・異常系・リグレッションの観点",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "設計",
+     "actors": [
+      {
+       "name": "設計者",
+       "role": "仕様の解釈を全項目「明記・推論・仮定」に分け、実装方針を書く",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "設計ゲート",
+     "gate": true,
+     "actors": [
+      {
+       "name": "本体",
+       "role": "重要な「仮定」が残っていれば、実装に進まず人に回す",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "実装とビルド・テスト",
+     "actors": [
+      {
+       "name": "本体(開発者役)",
+       "role": "設計プランどおりに実装し、食い違いは逸脱ログに残す",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "レビュー",
+     "gate": true,
+     "actors": [
+      {
+       "name": "レビューワー",
+       "role": "チケットを読み直し、差分・設計プランへの準拠・受け入れ条件を確かめる",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "修正ループ",
+     "cond": "レビューで修正が必要とされたとき",
+     "loop": "既定 2 回まで。直したら再レビュー",
+     "actors": [
+      {
+       "name": "本体(開発者役)",
+       "role": "指摘ごとに対処し、対応表を残す",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "QA 試験項目書",
+     "cond": "レビューを通ったとき",
+     "actors": [
+      {
+       "name": "本体(QA 役)",
+       "role": "実装差分をもとに、結合・受入・リグレッション・手動確認の項目を作る",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "最終レポート",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "判定と「人の確認が必要な点」をまとめる",
+       "kind": "main"
+      },
+      {
+       "name": "人",
+       "role": "差分を確かめ、コミットするかを決める",
+       "kind": "human"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "振り返り",
+     "actors": [
+      {
+       "name": "振り返り役",
+       "role": "実行記録から学習候補を返す",
+       "kind": "sub"
+      }
+     ]
+    }
+   ],
+   "inputs": [
+    "Redmine のチケット番号(必須)",
+    "#note-N(チケット内の特定コメントだけを対応範囲にする)",
+    "修正ループの上限回数(既定 2 回)"
+   ],
+   "outputs": [
+    "実装の変更(未コミットの差分)",
+    "QA 計画・設計プラン・開発者レポート・レビューレポート・QA 試験項目書・最終レポート",
+    "チケットへ転記するコメント案(転記は人が行う)"
+   ],
+   "access": {
+    "level": "code",
+    "note": "コードを変更するが、コミットもプッシュもしない。自動マージ・自動リリース・チケットのステータス変更もしない。成果物はチケットごとの出力フォルダに置く。"
+   },
+   "gates": [
+    "設計ゲート: 設計・API・データモデル・ユーザーに見える挙動を左右する「仮定」や、高リスク領域に関わる「仮定」があれば、人の判断に回す",
+    "中断したランの続きかどうかは、再開か破棄かを人に確認する(未コミット差分の破棄も、エージェントは行わない)",
+    "コミットとプッシュは人が行う",
+    "高リスク領域に関わる変更は、人の確認に回す"
+   ],
+   "next": [
+    {
+     "to": "review-smart",
+     "note": "日常のコードレビューの入口はこちら(このループは置き換えではない)"
+    },
+    {
+     "to": "agent-ops-weekly",
+     "note": "振り返りの学習候補と提案が、週次の棚卸しに回る"
+    }
+   ],
+   "patterns": [
+    "maker-breaker",
+    "zero-context",
+    "explicit-only",
+    "human-gate",
+    "budget-stop",
+    "evidence-labels",
+    "state-in-files",
+    "self-improve",
+    "derive-not-hardcode"
+   ],
+   "verify": [
+    "設計者は独立したサブエージェント。渡すのはチケット番号・QA 計画のパス・役割定義のパスだけで、それまでの会話や思考は渡さない。チケットは自分で取り直す",
+    "レビューワーも独立したサブエージェント。渡すのはチケット番号と各レポートのパスだけで、実装時の会話は渡さない。再レビューは前回の結果を上書きせず、追記する",
+    "設計ゲート: 解釈台帳に未分類の項目や、原文の引用がない「明記」があれば、設計者を 1 回だけやり直させる。解消しなければ人に回す",
+    "QA 役は、実施していない試験を合格扱いにしない"
+   ],
+   "budget": "修正ループ 2 回(引数で変更可)/ ビルド・テストの修正は同じ原因につき 3 回",
+   "stops": [
+    "レビューを通り、QA 試験項目書ができた",
+    "修正ループが上限に達した",
+    "直したあとの再レビューで、同じ箇所への同じ趣旨の指摘が残った",
+    "設計ゲートで止まった(重要な仮定、または設計者が人の判断を求めた)",
+    "ビルドやテストが環境の問題で続けられない",
+    "実装の規模がチケットの想定を大きく超える",
+    "高リスク領域の変更を含む"
+   ],
+   "notes": [
+    "設計(仕様の解釈)と実装を別のコンテキストに分ける。仕様の曖昧さを、実装する側が黙って解釈したまま進むのを防ぐため",
+    "QA 役と開発者役は本体が同じコンテキストで演じ、独立させるのは設計者とレビューワーだけ(独立性が効く役に絞っている)",
+    "最終判定の言葉は「承認」ではなく「人間レビュー可・人間判断が必要・ブロック」。エージェントの完了が人の承認を意味しないことを、名前で示している",
+    "人への確認事項は、1 決定 1 項目・選択肢 2〜4 個・推奨・無回答のときの既定、という形にそろえる",
+    "進行状態は 1 行ずつ状態ファイルに追記する。中断しても、記録済みの状態の次の工程から再開できる",
+    "#note-N を付けると、チケット全体ではなく指定したコメントを対応範囲にし、出力先もコメント単位で分ける"
+   ],
+   "tier": "custom"
+  },
+  {
+   "id": "ga-audit",
+   "source": "project",
+   "command": "/ga-audit",
+   "args": "[出力先ディレクトリ(省略可)]",
+   "invoke": "explicit",
+   "invokeNote": "対象アプリのリポジトリの中で実行する(違う場所なら、メッセージを出してすぐ終わる)。",
+   "keys": [
+    "Google Analytics",
+    "GA",
+    "計測",
+    "イベント",
+    "アナリティクス",
+    "計測漏れ",
+    "監査",
+    "KPI",
+    "ファネル",
+    "台帳"
+   ],
+   "one": "アプリの計測実装を、ローカルのソースコードだけを根拠に洗い出し、イベント台帳・品質監査・活用提案を 1 枚の HTML にまとめる",
+   "shape": "team",
+   "shapeLabel": "チーム(専用 7 種)",
+   "basis": "definition",
+   "pipeline": [
+    {
+     "mode": "single",
+     "label": "準備",
+     "gate": true,
+     "actors": [
+      {
+       "name": "本体",
+       "role": "実行場所を確かめ、リポジトリ外に状態ディレクトリを作る",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "parallel",
+     "label": "基盤調査と台帳づくり",
+     "actors": [
+      {
+       "name": "sdk-scout",
+       "role": "分析系 SDK・初期化・同意まわりの調査",
+       "kind": "sub"
+      },
+      {
+       "name": "event-cataloger",
+       "role": "イベント定義と全呼び出し箇所を機械的に列挙(解釈しない)",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "parallel",
+     "label": "意味分析と品質監査",
+     "actors": [
+      {
+       "name": "flow-analyst",
+       "role": "約 40 イベントごとに 1 体(同時に 5 体まで)。トリガー・送信条件・経路",
+       "kind": "sub"
+      },
+      {
+       "name": "quality-auditor",
+       "role": "未使用・重複・命名の揺れ・計測漏れ・プライバシー懸念",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "独立検証",
+     "gate": true,
+     "loop": "検証 → 修正は 2 ラウンドまで",
+     "actors": [
+      {
+       "name": "verifier",
+       "role": "誤りを探す目的で確かめ、修正指示を JSON で返す",
+       "kind": "sub"
+      },
+      {
+       "name": "適用スクリプト",
+       "role": "修正指示を機械的に適用",
+       "kind": "script"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "漏れの補完",
+     "cond": "重大な調査漏れが見つかったとき",
+     "actors": [
+      {
+       "name": "flow-analyst",
+       "role": "漏れていたイベントだけを追加で分析",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "ビジネス活用提案",
+     "actors": [
+      {
+       "name": "business-strategist",
+       "role": "非エンジニア向けに、ファネル・KPI 候補・改善の優先度",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "提案の機械チェック",
+     "gate": true,
+     "loop": "差し戻しは 1 回。直らなければ該当の提案を削除",
+     "actors": [
+      {
+       "name": "検査スクリプト",
+       "role": "提案に出てくるイベント名が台帳に実在するか",
+       "kind": "script"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "HTML レポート",
+     "actors": [
+      {
+       "name": "reporter",
+       "role": "全成果物を統合(情報の追加や創作はしない)",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "最終検証",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "外部参照ゼロ・件数の一致・根拠 3 件の実読・表示確認",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "振り返り",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "実行ログ・学習候補・提案カードを追記(承認欄は空のまま)",
+       "kind": "main"
+      }
+     ]
+    }
+   ],
+   "inputs": [
+    "出力先ディレクトリ(任意。最終 HTML のコピー先)"
+   ],
+   "outputs": [
+    "監査レポート(単一 HTML・外部リソースなし。検索・絞り込み・印刷に対応)",
+    "中間成果物(イベント台帳・意味分析・品質監査・検証結果)",
+    "実行記録"
+   ],
+   "access": {
+    "level": "readonly",
+    "note": "リポジトリは読み取り専用で、git の書き込み操作もしない。分析サービスの管理画面や Web 検索などの外部サービスは使わず、根拠はローカルのコード・設定・文書だけ。成果物はリポジトリ外の状態ディレクトリに書く。"
+   },
+   "gates": [
+    "学習候補の昇格と提案カードの採否は、人が棚卸しで決める"
+   ],
+   "next": [
+    {
+     "to": "agent-ops-weekly",
+     "note": "振り返りで追記した学習候補と提案カードは、人の棚卸しを待つ"
+    },
+    {
+     "to": "work-intake",
+     "note": "計測イベントについての問い合わせは、受付でここへ振り分けられる"
+    }
+   ],
+   "patterns": [
+    "maker-breaker",
+    "two-step-verify",
+    "explicit-only",
+    "budget-stop",
+    "read-only",
+    "evidence-labels",
+    "state-in-files",
+    "self-improve"
+   ],
+   "verify": [
+    "verifier は、台帳を見る前に、列挙役とは違う検索パターンでイベント一覧を自分で作り直し、台帳と突き合わせて過不足を出す",
+    "意味分析から 20 イベント以上(全体の 15% 以上)を無作為に選び、根拠の「パス:行番号」を実際に開いて確かめる。直接確認できなければ「推定」へ格下げを指示する",
+    "全ファイルを対象に、API キーらしき文字列・メールアドレス・電話番号のパターンを探す。混入は重大な問題として、位置だけを報告する",
+    "レポート役の自己検証とは別に、本体が最終検証をする(外部参照ゼロ・埋め込み件数と台帳件数の一致・根拠 3 件の実読・既存ブラウザが使えれば表示確認)"
+   ],
+   "budget": "サブエージェント起動 14 回 / flow-analyst は同時 5 体 / 検証 → 修正 2 ラウンド。上限は引き上げない",
+   "stops": [
+    "対象アプリのリポジトリ外で実行された(すぐ終了)",
+    "予算の上限に達した(その時点の結論と限界を書いて、レポート作成へ進む)",
+    "重大な指摘が再検証でも解消しない(残課題としてレポートに書いて進む)"
+   ],
+   "notes": [
+    "列挙役には解釈と提案を禁じ、機械的な列挙だけをさせる。意味づけは別の役に分ける",
+    "検証役の指摘は「対象ファイル・項目・置換前・置換後」を持つ JSON で返させ、本体はスクリプトで適用するだけにする",
+    "本体は台帳の中身を自分のコンテキストに読み込まない。スクリプトで件数と名前だけを取り出す",
+    "すべての記述を「確認済み・推定・改善提案・要確認」の 4 つに分ける。活用方法は必ず「改善提案」、一般知識にもとづく記述は「推定」",
+    "ビジネス担当向けの文書では、本文にコード参照を書かず脚注番号にする。根拠は末尾の「開発チームとの確認用」にまとめる",
+    "レポートのデータは手で HTML に書かず、JSON として埋め込んでページ側で描画させる(欠落を防ぐ)"
+   ],
+   "tier": "custom"
+  },
+  {
+   "id": "release-history",
+   "source": "project",
+   "command": "/release-history",
+   "args": "\u003c新タグ> [\u003c前タグ>]",
+   "invoke": "nl",
+   "say": [
+    "v1.2.3 の変更履歴を README に追記して",
+    "リリースタグをもとに変更履歴を更新して"
+   ],
+   "invokeNote": "新しいバージョンをリリースしたあとに使う。",
+   "keys": [
+    "リリース",
+    "変更履歴",
+    "README",
+    "タグ",
+    "バージョン",
+    "changelog",
+    "リリースノート"
+   ],
+   "one": "リリースタグ間のコミットと変更行数から主な変更を 1〜2 行に要約し、README の変更履歴の先頭に追記する",
+   "shape": "solo",
+   "basis": "definition",
+   "pipeline": [
+    {
+     "mode": "single",
+     "label": "前タグの決定",
+     "cond": "前タグを省略したとき",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "非標準のタグを除き、新タグの直前の標準タグを選ぶ",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "日付と変更行数",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "新タグの日付と、ソースコードに限った追加+削除の行数",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "コミットの確認",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "マージコミットを除いたコミットメッセージを読む",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "要約と追記",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "主な変更を 1〜2 行にして、変更履歴の先頭へ",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "報告",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "追記した内容と根拠(変更行数・対象コミット数)",
+       "kind": "main"
+      }
+     ]
+    }
+   ],
+   "inputs": [
+    "新タグ(必須)",
+    "前タグ(省略時は自動で選ぶ)"
+   ],
+   "outputs": [
+    "README の変更履歴への 1 エントリ追記",
+    "追記内容と根拠の報告(チャット)"
+   ],
+   "access": {
+    "level": "docs",
+    "note": "README の変更履歴に 1 エントリを足すだけ。過去のエントリは書き換えない。コミットについての記載は定義に無い。"
+   },
+   "notes": [
+    "「大きなリリースかどうか」を感覚ではなく、ソースコードの変更行数のしきい値(2 万行以上で太字)で決める",
+    "ドキュメント更新・ビルド番号の変更・デバッグコードだけのコミットは、要約の対象から外す",
+    "既存エントリの表記(日付の形式・言葉づかい・粒度)にそろえさせる",
+    "追記のあと、根拠(変更行数と対象コミット数)を必ず報告させ、要約の出どころを追えるようにする"
+   ],
+   "tier": "custom"
+  },
+  {
+   "id": "competitor-weekly",
+   "source": "global",
+   "command": "/competitor-weekly",
+   "args": "[比較対象レポートのパス(省略時: latest.md)]",
+   "invoke": "nl",
+   "say": [
+    "競合レポートを作って",
+    "週次の競合ウォッチを実行して"
+   ],
+   "invokeNote": "競合についての単なる質問や、過去レポートの参照では起動しない。",
+   "keys": [
+    "競合",
+    "他社",
+    "X",
+    "SNS",
+    "週次",
+    "差分",
+    "スライド",
+    "pptx",
+    "ウォッチ"
+   ],
+   "one": "競合の X 投稿を集めて前回との差分レポートを作り、検証を通ったらスライドにする",
+   "shape": "verify",
+   "shapeLabel": "単独+検証",
+   "basis": "definition",
+   "pipeline": [
+    {
+     "mode": "single",
+     "label": "実行前チェック",
+     "gate": true,
+     "actors": [
+      {
+       "name": "本体",
+       "role": "既存ブラウザの接続と、使うプロンプトの版を確認",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "収集とレポート",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "X の競合アカウントを読み、素値を残し、差分レポートを書く",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "検証(A)",
+     "gate": true,
+     "actors": [
+      {
+       "name": "検証スクリプト",
+       "role": "レポートの決定論チェック",
+       "kind": "script"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "検証(B)",
+     "gate": true,
+     "actors": [
+      {
+       "name": "別モデルの点検役",
+       "role": "レポートを点検",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "成功ゲート",
+     "gate": true,
+     "actors": [
+      {
+       "name": "本体",
+       "role": "作成日が今日 / (A) が PASS / (B) に未解決の指摘なし",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "スライド",
+     "cond": "3 条件をすべて満たしたときだけ",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "pptx を作る",
+       "kind": "main"
+      },
+      {
+       "name": "検査スクリプト",
+       "role": "スライドを検査",
+       "kind": "script"
+      }
+     ]
+    }
+   ],
+   "inputs": [
+    "比較対象のレポート(省略時は前回の最新版)"
+   ],
+   "outputs": [
+    "週次の差分レポート(md)",
+    "スライド(pptx)",
+    "読んだ投稿の素値"
+   ],
+   "access": {
+    "level": "local",
+    "note": "コードリポジトリは扱わない。X は既存ブラウザで読むだけ。レポート・素値・スライドを作業ディレクトリに保存する。"
+   },
+   "gates": [
+    "週次レポートの作成依頼だとはっきりしないときは、実行する前に意図を確認する"
+   ],
+   "patterns": [
+    "two-step-verify",
+    "derive-not-hardcode"
+   ],
+   "verify": [
+    "決定論スクリプト(A)と別モデルの点検(B)の両方を通らない限り、スライドの生成へ進まない",
+    "レポートが今日作られたかは、ファイルの更新時刻ではなく、本文冒頭の作成日の行で判定する(古い成果物を誤って通さない)"
+   ],
+   "notes": [
+    "スキル本体は薄い入口にして、実際の手順はバージョン付きプロンプトの最大版に任せる(手順の改訂をスキル定義から切り離す)"
+   ],
+   "detail": "収集の手順、検証(A) の検査項目、検証(B) のモデルと渡す資料は、スキル定義ではなく作業ディレクトリ側のプロンプトとスクリプトにある。",
+   "tier": "custom"
+  },
+  {
+   "id": "hit-radar-weekly",
+   "source": "global",
+   "command": "/hit-radar-weekly",
+   "args": "[実行日 YYYY-MM-DD(省略時: 今日) | x \u003c作品名または @アカウント> …]",
+   "invoke": "explicit",
+   "keys": [
+    "ヒット予兆",
+    "ランキング",
+    "マンガ",
+    "電子書籍",
+    "予測",
+    "販促",
+    "週次レポート",
+    "スライド",
+    "X 調査"
+   ],
+   "one": "自社ストアのランキング上昇と今後のイベントからヒットの予兆を拾い、反証を通った予測だけを台帳に載せる週次レポート",
+   "shape": "team",
+   "shapeLabel": "チーム(専用 5 種+検証役)",
+   "basis": "definition",
+   "pipeline": [
+    {
+     "mode": "single",
+     "label": "収集とシグナル計算",
+     "gate": true,
+     "actors": [
+      {
+       "name": "本体",
+       "role": "既存ブラウザで自社ストアのランキングと商品ページを開く",
+       "kind": "main"
+      },
+      {
+       "name": "収集スクリプト群",
+       "role": "ランキング・ニュース見出し・Wikimedia の閲覧数を素値として保存",
+       "kind": "script"
+      }
+     ],
+     "note": "必須の自社ランキングが欠けていたら、レポートを作らずに終わる"
+    },
+    {
+     "mode": "single",
+     "label": "過去の予測を採点",
+     "actors": [
+      {
+       "name": "採点スクリプト",
+       "role": "登録済みの予測を素値だけで判定",
+       "kind": "script"
+      }
+     ]
+    },
+    {
+     "mode": "parallel",
+     "label": "調査",
+     "actors": [
+      {
+       "name": "catalyst-analyst",
+       "role": "今後 8 週の確定イベント(放送・新刊・受賞)",
+       "kind": "sub"
+      },
+      {
+       "name": "momentum-investigator",
+       "role": "なぜ今伸びているかの裏取り",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "追加調査(X)",
+     "cond": "2 役から依頼があり、規約台帳で承認済みのときだけ",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "既存ブラウザで X を読む(5 対象まで)",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "予測",
+     "actors": [
+      {
+       "name": "forecaster",
+       "role": "採点できる予測と、販促の打ち手カード(5 件まで)",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "反証",
+     "gate": true,
+     "loop": "証拠不足は 1 回だけ差し戻し",
+     "actors": [
+      {
+       "name": "falsifier",
+       "role": "予測を壊す目的で、原典の素値と一次情報に当たる",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "台帳へ登録",
+     "gate": true,
+     "actors": [
+      {
+       "name": "台帳スクリプト",
+       "role": "生き残った予測だけを追記。条件違反は拒否",
+       "kind": "script"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "レポート",
+     "actors": [
+      {
+       "name": "reporter",
+       "role": "渡されたファイルだけから様式どおりに書く",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "検証(A)",
+     "gate": true,
+     "loop": "修正は 3 回まで",
+     "actors": [
+      {
+       "name": "検証スクリプト",
+       "role": "レポートを素値・台帳・様式と照合",
+       "kind": "script"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "検証(B)",
+     "gate": true,
+     "loop": "2 往復まで",
+     "actors": [
+      {
+       "name": "別モデルの点検役",
+       "role": "数値・日付・作品名を素値と突き合わせる",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "スライド",
+     "cond": "検証を通り、作成日が実行日のときだけ",
+     "actors": [
+      {
+       "name": "生成・検査スクリプト",
+       "role": "レポートから pptx を作り、レポートと照合",
+       "kind": "script"
+      },
+      {
+       "name": "本体",
+       "role": "プレビュー画像を全枚数見る",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "振り返り",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "実行ログ・学習候補・提案カードを追記(何も直さない)",
+       "kind": "main"
+      }
+     ]
+    }
+   ],
+   "inputs": [
+    "実行日(省略時は今日)",
+    "x に続けて作品名やアカウント(週次のランは行わず、X だけを人の立ち会いで調べる別モード)"
+   ],
+   "outputs": [
+    "週次レポート(md・正本)",
+    "配布用スライド(pptx)",
+    "予測台帳への登録と、過去の予測の採点結果"
+   ],
+   "access": {
+    "level": "local",
+    "note": "コードリポジトリは扱わない。外部サイトは読むだけ(自社ストアの公開ページ・Wikimedia・マンガニュースサイト・X・Web 検索)。スライドの配布は人が行う。"
+   },
+   "gates": [
+    "どの情報源を使ってよいかは、人だけが編集する規約台帳で決める。未承認の情報源は、収集スクリプトがエラーで止める",
+    "同じ実行日の登録が既にあれば、再実行かどうかを確認する",
+    "学習候補と提案カードの採否は、週次の棚卸しで人が決める"
+   ],
+   "next": [
+    {
+     "to": "agent-ops-weekly",
+     "note": "振り返りの記録が棚卸しに回る。承認された学習だけを、次のランの最初に読み込む"
+    },
+    {
+     "to": "competitor-weekly",
+     "note": "X の扱いを同じ方針にしている(既存ブラウザだけを使い、読んだ投稿を素値として残す)"
+    }
+   ],
+   "patterns": [
+    "maker-breaker",
+    "two-step-verify",
+    "explicit-only",
+    "human-gate",
+    "budget-stop",
+    "evidence-labels",
+    "state-in-files",
+    "self-improve",
+    "testable-output"
+   ],
+   "verify": [
+    "falsifier は 5 つの観点で予測を壊しにいく: 素値が実在するか / すでに売れていないか / 自社の施策による見かけの上昇でないか / イベントの日付と作品の名寄せ / 目標と確率の妥当性",
+    "台帳スクリプトが予測の形を機械的に検査する。すでに目標順位の内側にいる作品や、未判定の予測と重なる作品は拒否する",
+    "検証(A) は決定論スクリプト、検証(B) は別モデルのサブエージェント。両方を通り、作成日が実行日であるときだけ、最新版として確定しスライドを作る",
+    "スライドも検査スクリプトでレポートと照合し、通ったものだけ配布場所に置く"
+   ],
+   "budget": "サブエージェント起動 8 回 / Web 検索 30 回 / 自社ページ 50 / 差し戻し 1 回 / 検証(A) の修正 3 回 / 検証(B) 2 往復 / X は 1 回 5 対象。上限は引き上げない",
+   "notes": [
+    "予測は「期限までに週間ランキング TOP N 入り・確率つき」という採点できる形だけに絞る。追記専用の台帳に登録し、後日スクリプトが素値だけで判定する",
+    "比較用の単純ルール予測も毎回登録し、チームの的中率をベースラインと並べて答え合わせする",
+    "施策を打った作品の予測は的中率の集計から外す。確率も「施策を追加しない場合」の見込みで付ける(自分たちの介入で伸びた分を的中に数えない)",
+    "根拠が弱ければ、予測は 0〜2 件でよい。反証を通った予測が 0 件でも、理由を書いてレポートは出す",
+    "正本は Markdown、配布するのはスライドだけ。スライドに出る欄に社内用語や英語の判定名が混ざっていないかをスクリプトで検査する"
+   ],
+   "tier": "custom"
+  },
+  {
+   "id": "agent-ops-weekly",
+   "source": "global",
+   "command": "/agent-ops-weekly",
+   "args": "[--since YYYY-MM-DD]",
+   "invoke": "nl",
+   "say": [
+    "棚卸しして",
+    "agent-ops レビュー",
+    "週次棚卸し"
+   ],
+   "keys": [
+    "棚卸し",
+    "自己改善",
+    "学習候補",
+    "提案カード",
+    "振り返り",
+    "スキル改善",
+    "Phase"
+   ],
+   "one": "各スキルが残した振り返りデータを週次で棚卸しし、人が ID 単位で承認した分だけを反映する",
+   "shape": "solo",
+   "basis": "definition",
+   "pipeline": [
+    {
+     "mode": "single",
+     "label": "対象と期間の特定",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "学習ファイルを持つチームを列挙",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "集約",
+     "actors": [
+      {
+       "name": "集計スクリプト",
+       "role": "最新状況をまとめる",
+       "kind": "script"
+      },
+      {
+       "name": "本体",
+       "role": "実行ログ・学習候補・提案カードを読む",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "棚卸しレポート",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "昇格・Retire・カードの採否・Phase の推奨を根拠つきで提示",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "承認",
+     "gate": true,
+     "actors": [
+      {
+       "name": "人",
+       "role": "学習とカードを ID 単位で承認・却下",
+       "kind": "human"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "反映",
+     "cond": "承認された分だけ",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "学習の移動と承認記録、カードの状態、Phase",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "スキル定義への反映",
+     "gate": true,
+     "cond": "採用したカードがスキル定義の変更を伴うとき",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "差分を提示",
+       "kind": "main"
+      },
+      {
+       "name": "人",
+       "role": "差分ごとに承認",
+       "kind": "human"
+      }
+     ]
+    }
+   ],
+   "inputs": [
+    "--since(省略時は前回の棚卸し日から)"
+   ],
+   "outputs": [
+    "棚卸しレポート(チャット)",
+    "学習ファイル・提案カード・Phase の更新",
+    "棚卸しログへの 1 行"
+   ],
+   "access": {
+    "level": "docs",
+    "note": "書き換えるのは自己改善データ(学習ファイル・提案カード・Phase)と、個別に承認されたスキル定義の差分だけ。コミットはしない。"
+   },
+   "gates": [
+    "昇格・Retire する学習、採用・却下する提案カードを、人が ID 単位で承認する",
+    "採用したカードをスキル定義へ反映する前に、差分を見せてもう一度承認を得る"
+   ],
+   "next": [
+    {
+     "to": "review-shared",
+     "note": "レビュー系スキルの振り返りデータを棚卸しする"
+    },
+    {
+     "to": "plan-review",
+     "note": "棚卸しの対象"
+    },
+    {
+     "to": "dev-loop",
+     "note": "棚卸しの対象"
+    },
+    {
+     "to": "crash-rca",
+     "note": "棚卸しの対象"
+    },
+    {
+     "to": "hit-radar-weekly",
+     "note": "棚卸しの対象(同じ置き場に振り返りを書いている)"
+    }
+   ],
+   "patterns": [
+    "human-gate",
+    "self-improve"
+   ],
+   "notes": [
+    "「学習の昇格は人だけが行う」という原則を、人が承認した分だけエージェントが代筆し、承認記録を残す形で運用する",
+    "対象チームは固定リストではなく、学習ファイルを持つディレクトリの列挙で決まる(チームが増えても追従する)",
+    "適用されているのに効果が出ていない承認済みの学習は、Retire 候補に挙げる(学習を増やすだけでなく減らす)",
+    "3 ラン以上くり返されているスキル外の作業や人手の介入を、手順化や新スキルの種として提示する"
+   ],
+   "tier": "custom"
+  },
+  {
+   "id": "yomiyasu",
+   "source": "global",
+   "command": "/yomiyasu",
+   "invoke": "nl",
+   "say": [
+    "この文章を読みやすくして",
+    "AI っぽさをなくして",
+    "自然な日本語にして",
+    "文章を脱臭して"
+   ],
+   "invokeNote": "対象の文章は依頼文に貼るか、ファイルで指定する。",
+   "keys": [
+    "推敲",
+    "文章",
+    "日本語",
+    "PR 説明文",
+    "技術記事",
+    "仕様書",
+    "レポート",
+    "校正",
+    "リライト"
+   ],
+   "one": "AI が書いた日本語を、意味と条件を変えずに読みやすく整える",
+   "shape": "solo",
+   "basis": "definition",
+   "pipeline": [
+    {
+     "mode": "single",
+     "label": "把握",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "文書の立場(勧め / 決まり / 説明)と、主張・比重・言い切りの強さ・文の働き",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "書き直し",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "主述・修飾先・条件といった文の構造を直す",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "lint",
+     "loop": "修正は 2 回まで",
+     "actors": [
+      {
+       "name": "lint スクリプト",
+       "role": "比喩動詞・過剰な太字や箇条書き・同じ文末の連続などを検出",
+       "kind": "script"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "差分の点検",
+     "loop": "修正は 1 回",
+     "actors": [
+      {
+       "name": "差分チェッカー",
+       "role": "推敲前後の語の増減と、文末・立場の変化",
+       "kind": "script"
+      }
+     ]
+    }
+   ],
+   "inputs": [
+    "推敲したい文章"
+   ],
+   "outputs": [
+    "書き直した本文",
+    "変えたところ(5 点まで)",
+    "書き手に確かめたい点(2 点まで)"
+   ],
+   "access": {
+    "level": "local",
+    "note": "対象は文章。外部には何も送らない。"
+   },
+   "notes": [
+    "「意味を保つ」「情報を足さない」を最優先に置く。ほかの原則は、その範囲の中でだけ使う",
+    "検査結果は合否ではなく、見直しの候補として扱う。警告を消すためだけの言い換えは繰り返さない",
+    "分からない主体や条件は推測で補わない。「書き手に確かめたい点」として別の欄で尋ねる",
+    "自然に読める文は直さない"
+   ],
+   "detail": "外部公開のスキル(MIT ライセンス)を導入したもの。",
+   "tier": "custom"
+  },
+  {
+   "id": "qiita-series-editor",
+   "source": "global",
+   "command": "/qiita-series-editor",
+   "commandNote": "",
+   "invoke": "nl",
+   "say": [
+    "シリーズに編入して",
+    "親記事を更新して",
+    "シリーズを監査して",
+    "次に書くべき記事は?"
+   ],
+   "invokeNote": "記事本文の執筆や、シリーズと無関係な Qiita 操作には使わない。",
+   "keys": [
+    "Qiita",
+    "連載",
+    "シリーズ",
+    "記事",
+    "編集長",
+    "リンク切れ",
+    "導線",
+    "タイトル案"
+   ],
+   "one": "Qiita 連載の編集長役。新記事の編入・全記事の監査・編集相談の 3 モードで動く",
+   "shape": "verify",
+   "shapeLabel": "単独+検証",
+   "basis": "definition",
+   "pipeline": [
+    {
+     "mode": "single",
+     "label": "モード判定",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "編入 / 監査 / 編集相談",
+       "kind": "main"
+      }
+     ],
+     "note": "監査と編集相談は、公開記事に書き込まない。以下は編入の工程"
+    },
+    {
+     "mode": "single",
+     "label": "割当の提案",
+     "gate": true,
+     "actors": [
+      {
+       "name": "本体",
+       "role": "STEP 番号・前後の配線・親記事の追記文を表で提案",
+       "kind": "main"
+      },
+      {
+       "name": "人",
+       "role": "承認",
+       "kind": "human"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "ビルド",
+     "gate": true,
+     "actors": [
+      {
+       "name": "ビルドスクリプト",
+       "role": "最新本文の取得・ガード・編集前のバックアップ",
+       "kind": "script"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "校閲",
+     "gate": true,
+     "actors": [
+      {
+       "name": "校閲役",
+       "role": "番号と内容の整合、配線の矛盾、テンプレートへの準拠",
+       "kind": "sub"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "Qiita へ反映",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "既存ブラウザの編集画面を開く",
+       "kind": "main"
+      },
+      {
+       "name": "反映スクリプト",
+       "role": "三重ガードのあと全文置換し、通知をオフにして更新",
+       "kind": "script"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "事後検証",
+     "gate": true,
+     "actors": [
+      {
+       "name": "検証スクリプト",
+       "role": "公開中の本文を API で取り直して検証",
+       "kind": "script"
+      }
+     ]
+    }
+   ],
+   "inputs": [
+    "依頼文(編入・監査・編集相談のどれかを本体が判定)"
+   ],
+   "outputs": [
+    "Qiita の公開記事の更新(新記事・既存記事の配線・親記事)",
+    "検証表つきの報告",
+    "連載プランの同期"
+   ],
+   "access": {
+    "level": "local",
+    "note": "コードリポジトリは扱わない。連載プランと作業ファイルを更新する。",
+    "external": [
+     "Qiita の公開記事を更新(割当の提案を人が承認したあと)"
+    ]
+   },
+   "gates": [
+    "割当の提案(番号・配線・文面)を人が承認するまで、公開記事に書き込まない",
+    "未消化の TODO コメントを見つけたら、解消を確かめるまで削除も公開もしない"
+   ],
+   "patterns": [
+    "two-step-verify",
+    "human-gate",
+    "zero-context"
+   ],
+   "verify": [
+    "校閲役には、編入内容の指定・対象記事のタイトルと見出し・連載プランの該当行だけを渡す。返すのは指摘だけ、または承認と根拠 1 行",
+    "反映スクリプトの三重ガード: 本文の長さ・先頭 30 字・末尾 30 字が一致しなければ置換しない(ビルド後に人が編集していたら止まる)",
+    "事後検証は、エディタ上の状態ではなく公開状態を API で取り直して行う。PASS の証跡なしに「完了」と報告しない"
+   ],
+   "notes": [
+    "記事本文をエージェントのコンテキストに通さない。置換データを反映スクリプトに埋め込み、ファイルパスでブラウザへ渡す",
+    "番号・本数・リンク設計の正本は、連載プラン 1 つに決める。親記事の本数を変えたら、同じターンでプランも同期する",
+    "ブラウザに接続できないときは、手動貼り付け用のスニペットを出し、あとから再開できるようにする"
+   ],
+   "tier": "custom"
+  },
+  {
+   "id": "find-skills",
+   "source": "global",
+   "command": "/find-skills",
+   "invoke": "nl",
+   "say": [
+    "〇〇をするスキルはある?",
+    "△△向けのスキルを探して"
+   ],
+   "keys": [
+    "スキルを探す",
+    "スキル検索",
+    "インストール",
+    "Skills CLI",
+    "拡張"
+   ],
+   "one": "公開スキルを Skills CLI で探し、品質を確かめてから導入候補を示す",
+   "shape": "solo",
+   "basis": "definition",
+   "pipeline": [
+    {
+     "mode": "single",
+     "label": "ランキング確認",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "公開スキルのランキングで定番を先に見る",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "検索",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "Skills CLI(npx skills find)でキーワード検索",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "品質の確認",
+     "gate": true,
+     "actors": [
+      {
+       "name": "本体",
+       "role": "インストール数・提供元・スター数",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "提示",
+     "actors": [
+      {
+       "name": "本体",
+       "role": "候補と、インストールのコマンド",
+       "kind": "main"
+      }
+     ]
+    },
+    {
+     "mode": "single",
+     "label": "インストール",
+     "cond": "ユーザーが望んだときだけ",
+     "actors": [
+      {
+       "name": "人",
+       "role": "入れるかを決める",
+       "kind": "human"
+      },
+      {
+       "name": "本体",
+       "role": "npx skills add",
+       "kind": "main"
+      }
+     ]
+    }
+   ],
+   "inputs": [
+    "やりたいこと(分野と作業)"
+   ],
+   "outputs": [
+    "スキル候補の提示",
+    "望まれればインストール"
+   ],
+   "access": {
+    "level": "local",
+    "note": "検索は読むだけ。インストールすると、ユーザーレベルのスキル置き場に追加される。"
+   },
+   "gates": [
+    "インストールは、候補を見せたあとでユーザーが望んだときだけ"
+   ],
+   "notes": [
+    "検索結果をそのまま薦めない。インストール数 1,000 以上を優先し、100 未満やスターの少ないリポジトリは慎重に扱う",
+    "見つからなかったときは、直接手伝うことと、自作の方法を案内する"
+   ],
+   "detail": "外部公開のスキルを導入したもの。",
+   "tier": "custom"
+  },
+  {
+   "id": "docs",
+   "source": "anthropic",
+   "commandNote": "依頼内容で自動起動",
+   "invoke": "nl",
+   "say": [
+    "仕様書を作って",
+    "この内容を共有用のドキュメントにまとめて"
+   ],
+   "keys": [
+    "ドキュメント",
+    "文書",
+    "レポート",
+    "提案書",
+    "Claude Docs"
+   ],
+   "one": "共有・コメントできる Claude Docs の文書を作成・編集する。形式の指定がない文書作成はこれが既定",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "docx",
+   "source": "anthropic",
+   "commandNote": "ファイル形式で自動起動",
+   "invoke": "nl",
+   "say": [
+    "Word でレポートを作って"
+   ],
+   "keys": [
+    "Word",
+    "ワード",
+    ".docx",
+    "変更履歴"
+   ],
+   "one": "Word 文書(.docx)の作成・編集・読み取り。同梱スクリプトの実行が中心",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "xlsx",
+   "source": "anthropic",
+   "commandNote": "ファイル形式で自動起動",
+   "invoke": "nl",
+   "say": [
+    "この Excel に列を足して"
+   ],
+   "keys": [
+    "Excel",
+    "エクセル",
+    "スプレッドシート",
+    "csv",
+    "表計算"
+   ],
+   "one": "スプレッドシート(.xlsx / .csv)の作成・編集・整形。同梱スクリプトの実行が中心",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "pptx",
+   "source": "anthropic",
+   "commandNote": "ファイル形式で自動起動",
+   "invoke": "nl",
+   "say": [
+    "pptx にまとめて"
+   ],
+   "keys": [
+    "PowerPoint",
+    "パワーポイント",
+    "スライド",
+    "プレゼン",
+    "資料"
+   ],
+   "one": "PowerPoint(.pptx)の作成・編集・読み取り。同梱スクリプトの実行が中心",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "pdf",
+   "source": "anthropic",
+   "commandNote": "ファイル形式で自動起動",
+   "invoke": "nl",
+   "say": [
+    "PDF を結合して"
+   ],
+   "keys": [
+    "PDF",
+    "結合",
+    "分割",
+    "OCR",
+    "フォーム"
+   ],
+   "one": "PDF の読み取り・結合・分割・フォーム入力・OCR。同梱スクリプトの実行が中心",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "google-workspace",
+   "source": "anthropic",
+   "commandNote": "依頼内容で自動起動",
+   "invoke": "nl",
+   "say": [
+    "この Google スプレッドシートにタブを足して",
+    "Google ドキュメントを直して"
+   ],
+   "keys": [
+    "Google ドライブ",
+    "Google Docs",
+    "Sheets",
+    "Slides"
+   ],
+   "one": "Google ドライブのコネクタで Docs / Sheets / Slides を作成・変更する",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "skill-creator",
+   "source": "anthropic",
+   "command": "/anthropic-skills:skill-creator",
+   "invoke": "nl",
+   "say": [
+    "スキルを作って",
+    "このスキルの発動精度を測って"
+   ],
+   "keys": [
+    "スキル作成",
+    "スキル改善",
+    "eval",
+    "ベンチマーク"
+   ],
+   "one": "スキルの新規作成・改善と、評価(発動精度・ベンチマーク)",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "deep-research",
+   "source": "anthropic",
+   "command": "/anthropic-skills:deep-research",
+   "invoke": "nl",
+   "say": [
+    "〇〇について複数の情報源を比較して調査レポートにして"
+   ],
+   "keys": [
+    "調査",
+    "リサーチ",
+    "比較",
+    "文献",
+    "市場"
+   ],
+   "one": "調査用サブエージェントを起動して情報を集め、引用付きのレポートに統合する",
+   "shape": "team",
+   "shapeLabel": "チーム(可変)",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "morning",
+   "source": "anthropic",
+   "command": "/anthropic-skills:morning",
+   "invoke": "nl",
+   "say": [
+    "朝のブリーフを見せて",
+    "平日の朝に定期実行するようにして"
+   ],
+   "keys": [
+    "朝",
+    "ブリーフ",
+    "今日の予定"
+   ],
+   "one": "朝のブリーフを HTML で表示する。平日の定期実行にも設定できる",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "consolidate-memory",
+   "source": "anthropic",
+   "command": "/anthropic-skills:consolidate-memory",
+   "invoke": "nl",
+   "say": [
+    "メモリを整理して"
+   ],
+   "keys": [
+    "メモリ",
+    "記憶",
+    "重複"
+   ],
+   "one": "メモリファイルの重複統合・古い記述の修正・索引の整理",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "import-memory",
+   "source": "anthropic",
+   "command": "/anthropic-skills:import-memory",
+   "invoke": "nl",
+   "say": [
+    "他の AI アシスタントのメモリを取り込んで"
+   ],
+   "keys": [
+    "メモリ",
+    "取り込み",
+    "移行"
+   ],
+   "one": "他の AI アシスタントのメモリ書き出しを Claude のメモリへ取り込む",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "explain-usage",
+   "source": "anthropic",
+   "command": "/anthropic-skills:explain-usage",
+   "invoke": "nl",
+   "say": [
+    "このセッションのトークンをどこで使ったか説明して"
+   ],
+   "keys": [
+    "トークン",
+    "使用量",
+    "コスト"
+   ],
+   "one": "セッションのトークン消費の内訳を図つきで説明する",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "setup-claude",
+   "source": "anthropic",
+   "command": "/anthropic-skills:setup-claude",
+   "invoke": "nl",
+   "say": [
+    "役割に合うプラグインをセットアップして"
+   ],
+   "keys": [
+    "セットアップ",
+    "プラグイン導入",
+    "初期設定"
+   ],
+   "one": "役割に合うプラグインの導入とツール接続を案内する",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "built-in-browser",
+   "source": "anthropic",
+   "commandNote": "自動参照",
+   "invoke": "auto",
+   "keys": [
+    "ブラウザ",
+    "アプリ内ブラウザ"
+   ],
+   "one": "アプリ内ブラウザを使う前に読み込まれるガイド",
+   "shape": "doc",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "chrome-browser",
+   "source": "anthropic",
+   "commandNote": "自動参照",
+   "invoke": "auto",
+   "keys": [
+    "Chrome",
+    "ブラウザ拡張"
+   ],
+   "one": "Chrome 拡張(Claude in Chrome)を使う前に読み込まれるガイド",
+   "shape": "doc",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "computer-use",
+   "source": "anthropic",
+   "commandNote": "自動参照",
+   "invoke": "auto",
+   "keys": [
+    "デスクトップ操作",
+    "画面操作"
+   ],
+   "one": "デスクトップ操作(computer use)を使う前に読み込まれるガイド",
+   "shape": "doc",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "summarize-channel",
+   "source": "slack",
+   "command": "/slack:summarize-channel",
+   "invoke": "nl",
+   "say": [
+    "#dev-team の最近の動きをまとめて"
+   ],
+   "keys": [
+    "Slack",
+    "チャンネル",
+    "要約"
+   ],
+   "one": "1 つのチャンネルの最近の動きを要約する",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "channel-digest",
+   "source": "slack",
+   "command": "/slack:channel-digest",
+   "invoke": "nl",
+   "say": [
+    "複数チャンネルのダイジェストを作って"
+   ],
+   "keys": [
+    "Slack",
+    "ダイジェスト",
+    "未読"
+   ],
+   "one": "複数チャンネルの最近の動きを 1 つのダイジェストにまとめる",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "find-discussions",
+   "source": "slack",
+   "command": "/slack:find-discussions",
+   "invoke": "nl",
+   "say": [
+    "〇〇の議論を探して"
+   ],
+   "keys": [
+    "Slack",
+    "議論",
+    "過去ログ"
+   ],
+   "one": "特定の話題についての議論をチャンネル横断で探す",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "standup",
+   "source": "slack",
+   "command": "/slack:standup",
+   "invoke": "nl",
+   "say": [
+    "自分の Slack アクティビティから朝会用の報告を作って"
+   ],
+   "keys": [
+    "Slack",
+    "朝会",
+    "日報",
+    "スタンドアップ"
+   ],
+   "one": "自分の最近の Slack 上の活動から朝会用の報告を作る",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "draft-announcement",
+   "source": "slack",
+   "command": "/slack:draft-announcement",
+   "invoke": "nl",
+   "say": [
+    "アナウンス文を下書きして"
+   ],
+   "keys": [
+    "Slack",
+    "告知",
+    "お知らせ",
+    "下書き"
+   ],
+   "one": "アナウンス文を整形して下書き保存する(投稿は人間)",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "slack-messaging",
+   "source": "slack",
+   "commandNote": "自動参照",
+   "invoke": "auto",
+   "invokeNote": "Slack のメッセージを書く・下書きする・予約するときに自動で読み込まれる",
+   "keys": [
+    "Slack",
+    "メッセージ",
+    "投稿",
+    "スレッド",
+    "書式"
+   ],
+   "one": "Slack MCP ツールで送るメッセージの書式・構成・スレッドの作法のガイド",
+   "shape": "doc",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "slack-search",
+   "source": "slack",
+   "commandNote": "自動参照",
+   "invoke": "auto",
+   "invokeNote": "Slack 内を検索するときに自動で読み込まれる",
+   "keys": [
+    "Slack",
+    "検索",
+    "in:",
+    "from:"
+   ],
+   "one": "Slack 内のメッセージ・ファイル・チャンネル・人を探すときの検索修飾子と手順のガイド",
+   "shape": "doc",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "block-kit",
+   "source": "slack",
+   "command": "/slack:block-kit",
+   "invoke": "nl",
+   "say": [
+    "この Block Kit JSON を直して"
+   ],
+   "keys": [
+    "Slack アプリ開発",
+    "Block Kit",
+    "モーダル",
+    "Home タブ"
+   ],
+   "one": "(Slack アプリ開発者向け)メッセージ・モーダル・Home タブの Block Kit を作成・検証する",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "slack-api",
+   "source": "slack",
+   "command": "/slack:slack-api",
+   "invoke": "nl",
+   "say": [
+    "chat.postMessage のスコープは?"
+   ],
+   "keys": [
+    "Slack アプリ開発",
+    "Web API",
+    "スコープ",
+    "レート制限"
+   ],
+   "one": "(Slack アプリ開発者向け)Web API メソッドの選定・スコープ・ページネーション・エラーの調査",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "slack-cli",
+   "source": "slack",
+   "command": "/slack:slack-cli",
+   "invoke": "nl",
+   "say": [
+    "Slack CLI でアプリを動かして"
+   ],
+   "keys": [
+    "Slack アプリ開発",
+    "Slack CLI",
+    "slack run",
+    "マニフェスト"
+   ],
+   "one": "(Slack アプリ開発者向け)Slack CLI でのログイン・ローカル実行・マニフェスト編集",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "slack-docs",
+   "source": "slack",
+   "command": "/slack:slack-docs",
+   "invoke": "nl",
+   "say": [
+    "Slack の公式ドキュメントで〇〇を調べて"
+   ],
+   "keys": [
+    "Slack アプリ開発",
+    "ドキュメント",
+    "docs.slack.dev"
+   ],
+   "one": "(Slack アプリ開発者向け)Slack 公式ドキュメントを探して読む",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "create-slack-app",
+   "source": "slack",
+   "command": "/slack:create-slack-app",
+   "invoke": "nl",
+   "say": [
+    "Slack アプリを新しく作って"
+   ],
+   "keys": [
+    "Slack アプリ開発",
+    "Bolt",
+    "新規作成",
+    "雛形"
+   ],
+   "one": "(Slack アプリ開発者向け)Slack CLI と Bolt テンプレートで新しいアプリの雛形を作る",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "deploy-slack-app",
+   "source": "slack",
+   "command": "/slack:deploy-slack-app",
+   "invoke": "nl",
+   "say": [
+    "この Slack アプリをデプロイして"
+   ],
+   "keys": [
+    "Slack アプリ開発",
+    "デプロイ",
+    "ホスティング"
+   ],
+   "one": "(Slack アプリ開発者向け)Slack アプリをホスティング先へデプロイする",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "test-slack-app",
+   "source": "slack",
+   "command": "/slack:test-slack-app",
+   "invoke": "nl",
+   "say": [
+    "この Slack アプリが動くか試して"
+   ],
+   "keys": [
+    "Slack アプリ開発",
+    "動作確認",
+    "サンドボックス"
+   ],
+   "one": "(Slack アプリ開発者向け)開発用サンドボックスでアプリを起動し、実際のコマンドやイベントで動作を確かめる",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "feature-dev",
+   "source": "devplugin",
+   "command": "/feature-dev:feature-dev",
+   "invoke": "nl",
+   "say": [
+    "この機能をガイド付きで開発して"
+   ],
+   "keys": [
+    "機能開発",
+    "設計",
+    "実装"
+   ],
+   "one": "code-explorer(既存コード調査)→ code-architect(設計ブループリント)→ 実装 → code-reviewer(信頼度フィルタ付きレビュー)を段階的に起動する",
+   "shape": "team",
+   "shapeLabel": "チーム(3 職種)",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "code-review",
+   "source": "builtin",
+   "command": "/code-review",
+   "args": "[low〜max] [--comment | --fix]",
+   "invoke": "named",
+   "say": [
+    "この差分をレビューして"
+   ],
+   "invokeNote": "この環境のレビュー依頼は /review-smart が正。名指し時のみ",
+   "keys": [
+    "コードレビュー",
+    "差分",
+    "PR"
+   ],
+   "one": "エフォートに応じて観点別レビュアーを並列起動し、検証パスで確度を確かめる",
+   "shape": "team",
+   "shapeLabel": "チーム(可変)",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "security-review",
+   "source": "builtin",
+   "command": "/security-review",
+   "invoke": "nl",
+   "say": [
+    "セキュリティ観点で見て"
+   ],
+   "keys": [
+    "セキュリティ",
+    "脆弱性"
+   ],
+   "one": "現在のブランチの変更をセキュリティ観点でレビューする",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "simplify",
+   "source": "builtin",
+   "command": "/simplify",
+   "invoke": "nl",
+   "say": [
+    "変更をシンプルにして"
+   ],
+   "keys": [
+    "リファクタ",
+    "簡素化",
+    "重複"
+   ],
+   "one": "変更したコードの再利用・簡素化・効率を見直して直す(バグ探しはしない)",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "run",
+   "source": "builtin",
+   "command": "/run",
+   "invoke": "nl",
+   "say": [
+    "この変更が実際に動くか確認して",
+    "アプリを起動してスクショ撮って"
+   ],
+   "keys": [
+    "起動",
+    "動作確認",
+    "スクリーンショット"
+   ],
+   "one": "アプリを起動・操作して変更の動作を確かめる",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "loop",
+   "source": "builtin",
+   "command": "/loop",
+   "args": "[間隔] \u003cプロンプト>",
+   "invoke": "nl",
+   "say": [
+    "5分ごとに /foo を実行して"
+   ],
+   "keys": [
+    "繰り返し",
+    "定期",
+    "ポーリング"
+   ],
+   "one": "プロンプトやコマンドを一定間隔で繰り返す(間隔を省くと自己ペース)",
+   "shape": "solo",
+   "shapeLabel": "単独(スケジューラ)",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "schedule",
+   "source": "builtin",
+   "command": "/schedule",
+   "invoke": "nl",
+   "say": [
+    "毎朝これを実行するクラウドエージェントを作って"
+   ],
+   "keys": [
+    "定期実行",
+    "cron",
+    "予約",
+    "クラウド"
+   ],
+   "one": "クラウドエージェントの定期実行・時刻指定の実行を登録・管理する",
+   "shape": "solo",
+   "shapeLabel": "単独(スケジューラ)",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "ship",
+   "source": "builtin",
+   "command": "/ship",
+   "invoke": "explicit",
+   "invokeNote": "ユーザーが /ship と打ったときのみ。",
+   "keys": [
+    "コミット",
+    "push",
+    "PR 作成",
+    "プルリクエスト"
+   ],
+   "one": "コミット・push・PR 作成・セルフレビューと修正のあと、PR を監視する。マージはしない",
+   "shape": "solo",
+   "shapeLabel": "単独(常駐)",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "steward",
+   "source": "builtin",
+   "command": "/steward",
+   "invoke": "explicit",
+   "invokeNote": "ユーザーが /steward と打ったときのみ。",
+   "keys": [
+    "PR 監視",
+    "CI",
+    "コンフリクト",
+    "レビューコメント"
+   ],
+   "one": "既存 PR の監視(CI 失敗・コンフリクト・レビューコメントへの対応)のみ。マージはしない",
+   "shape": "solo",
+   "shapeLabel": "単独(常駐)",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "update-config",
+   "source": "builtin",
+   "command": "/update-config",
+   "invoke": "nl",
+   "say": [
+    "npm コマンドを許可して"
+   ],
+   "keys": [
+    "settings.json",
+    "権限",
+    "フック",
+    "環境変数"
+   ],
+   "one": "settings.json の変更(権限・環境変数・フック)",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "keybindings-help",
+   "source": "builtin",
+   "command": "/keybindings-help",
+   "invoke": "nl",
+   "say": [
+    "キーバインドを変えたい"
+   ],
+   "keys": [
+    "ショートカット",
+    "キー設定"
+   ],
+   "one": "キーボードショートカットのカスタマイズ",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "fewer-permission-prompts",
+   "source": "builtin",
+   "command": "/fewer-permission-prompts",
+   "invoke": "nl",
+   "say": [
+    "許可プロンプトを減らして"
+   ],
+   "keys": [
+    "許可リスト",
+    "権限",
+    "確認ダイアログ"
+   ],
+   "one": "過去の実行履歴から読み取り専用の頻出コマンドを拾い、許可リストへ追加する",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "init",
+   "source": "builtin",
+   "command": "/init",
+   "invoke": "nl",
+   "say": [
+    "このプロジェクトの CLAUDE.md を初期化して"
+   ],
+   "keys": [
+    "CLAUDE.md",
+    "初期化"
+   ],
+   "one": "コードベースを調べて CLAUDE.md を新規作成する",
+   "shape": "solo",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "dataviz",
+   "source": "builtin",
+   "commandNote": "自動参照",
+   "invoke": "auto",
+   "keys": [
+    "チャート",
+    "グラフ",
+    "ダッシュボード",
+    "可視化"
+   ],
+   "one": "チャート・グラフ・ダッシュボードを作る前に読み込まれる設計ガイド",
+   "shape": "doc",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "artifact-design",
+   "source": "builtin",
+   "commandNote": "自動参照",
+   "invoke": "auto",
+   "keys": [
+    "アーティファクト",
+    "デザイン"
+   ],
+   "one": "アーティファクトのページを作る・整えるときのデザインガイド",
+   "shape": "doc",
+   "basis": "carried",
+   "tier": "provided"
+  },
+  {
+   "id": "artifact-diagramming",
+   "source": "builtin",
+   "commandNote": "自動参照",
+   "invoke": "auto",
+   "keys": [
+    "アーティファクト",
+    "図",
+    "ダイアグラム"
+   ],
+   "one": "アーティファクト内に図を描くときのガイド",
+   "shape": "doc",
+   "basis": "carried",
+   "tier": "provided"
+  },
+  {
+   "id": "artifact-capabilities",
+   "source": "builtin",
+   "commandNote": "自動参照",
+   "invoke": "auto",
+   "keys": [
+    "アーティファクト",
+    "コネクタ",
+    "アップロード"
+   ],
+   "one": "アーティファクトでコネクタやデータ保存を使うときのガイド",
+   "shape": "doc",
+   "basis": "carried",
+   "tier": "provided"
+  },
+  {
+   "id": "claude-api",
+   "source": "builtin",
+   "commandNote": "自動参照",
+   "invoke": "auto",
+   "keys": [
+    "Claude API",
+    "Anthropic SDK",
+    "モデル",
+    "料金",
+    "ツール利用"
+   ],
+   "one": "Claude API / Anthropic SDK のリファレンス(モデル ID・料金・ツール利用・キャッシュなど)",
+   "shape": "doc",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "workflow-authoring",
+   "source": "builtin",
+   "commandNote": "自動参照",
+   "invoke": "auto",
+   "keys": [
+    "ワークフロー",
+    "マルチエージェント"
+   ],
+   "one": "Workflow ツールのスクリプトを書くときのリファレンス",
+   "shape": "doc",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "plugin-authoring",
+   "source": "builtin",
+   "commandNote": "自動参照",
+   "invoke": "auto",
+   "keys": [
+    "mod",
+    "拡張",
+    "テーマ",
+    "フック"
+   ],
+   "one": "Claude Code の拡張(mod: テーマ・パネル・フックなど)を作るときのガイド",
+   "shape": "doc",
+   "basis": "listing",
+   "tier": "provided"
+  },
+  {
+   "id": "claude-approvals",
+   "source": "builtin",
+   "commandNote": "自動参照",
+   "invoke": "auto",
+   "keys": [
+    "承認ポリシー",
+    "approvals.yml"
+   ],
+   "one": "Claude Approvals のポリシーファイル(.claude/approvals.yml)を作る・変える前に読み込まれるガイド",
+   "shape": "doc",
+   "basis": "listing",
+   "tier": "provided"
+  }
+ ]
+}</script>
 <script>
 (function () {
-  var links = Array.prototype.slice.call(document.querySelectorAll('nav.toc a[href^="#"]'));
-  var sections = links
-    .map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); })
-    .filter(Boolean);
-  if (!sections.length) return;
+'use strict';
+const D = JSON.parse(document.getElementById('catalog-data').textContent);
+const SK = D.skills;
+const byId = Object.create(null);
+SK.forEach(s => { byId[s.id] = s; });
+const srcById = Object.create(null);
+D.sources.forEach(s => { srcById[s.id] = s; });
+const patById = Object.create(null);
+D.patterns.forEach(p => { patById[p.id] = p; });
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  function setActive(id) {
-    links.forEach(function (a) {
-      var on = a.getAttribute('href') === '#' + id;
-      a.classList.toggle('active', on);
-      if (on) { a.setAttribute('aria-current', 'true'); } else { a.removeAttribute('aria-current'); }
-    });
+const SHAPE = { router: 'ルーター', team: 'チーム', verify: '単独+検証', solo: '単独', doc: 'エージェントなし' };
+const INVOKE = { nl: '言えば起動', explicit: '打ったときだけ', named: '名指し時のみ', auto: '自動参照', none: '単体起動なし' };
+const ACCESS = { readonly: '読み取り専用', local: '成果物の保存のみ', code: 'コード変更あり', docs: 'ドキュメント変更あり' };
+const KIND = { main: '本体', sub: 'サブエージェント', script: 'スクリプト', human: '人' };
+
+/* ---------- small renderers ---------- */
+const badge = s => `<span class="badge b-${s.shape}">${esc(s.shapeLabel || SHAPE[s.shape])}</span>`;
+const invChip = s => `<span class="chip inv-${s.invoke}">${INVOKE[s.invoke]}</span>`;
+function accessChips(s) {
+  if (!s.access) return '';
+  const a = s.access, out = [];
+  if (a.level) out.push(`<span class="chip ac-${a.level === 'docs' ? 'code' : a.level}">${ACCESS[a.level]}</span>`);
+  if (a.external && a.external.length) out.push('<span class="chip ac-ext">外部書き込みあり</span>');
+  return out.join('');
+}
+function pill(id, cap) {
+  const s = byId[id];
+  if (!s) return `<span class="fx">${esc(id)}</span>`;
+  return `<button type="button" class="sk" data-go="${esc(id)}"><code>${esc(s.command || s.id)}</code>${cap ? `<span class="cap">${esc(cap)}</span>` : ''}</button>`;
+}
+function cmdHTML(s) {
+  if (!s.command) return `<div class="cmd nocmd">${esc(s.commandNote || 'スラッシュ形式では呼ばない')}</div>`;
+  return `<div class="cmd"><code><b>${esc(s.command)}</b>${s.args ? ` <span class="arg">${esc(s.args)}</span>` : ''}</code>` +
+    `<button type="button" class="copy" data-copy="${esc(s.command)}">コピー</button></div>`;
+}
+function sayHTML(s) {
+  const phrases = (s.say || []).map(p => `<span class="ph">「${esc(p)}」</span>`).join('');
+  const note = s.invokeNote ? `<span class="warn"> ${esc(s.invokeNote)}</span>` : '';
+  if (s.invoke === 'explicit') return `<p class="say off"><span class="l">頼み方</span>自然言語では起動しない。上のコマンドを打ったときだけ動く。${note}</p>`;
+  if (s.invoke === 'none') return `<p class="say"><span class="l">頼み方</span><span class="warn">${esc(s.invokeNote || '単体では起動しない')}</span></p>`;
+  if (s.invoke === 'auto') return `<p class="say"><span class="l">頼み方</span><span class="warn">${esc(s.invokeNote || '該当する作業のときに自動で読み込まれる')}</span></p>`;
+  return `<p class="say"><span class="l">頼み方</span>${phrases}${note}</p>`;
+}
+function pipeHTML(p) {
+  if (!p || !p.length) return '';
+  const stages = p.map(st => {
+    const cls = ['st', st.cond ? 'cond' : '', st.gate ? 'gate' : ''].filter(Boolean).join(' ');
+    const par = st.mode === 'parallel' ? `<span class="m">並列${st.actors.length > 1 ? ' ×' + st.actors.length : ''}</span>` : '';
+    const acs = st.actors.map(a => {
+      if (a.kind === 'skill') return `<li class="ac k-skill"><button type="button" data-go="${esc(a.ref)}">${esc(a.name)}</button>${a.role ? `<span class="r">${esc(a.role)}</span>` : ''}</li>`;
+      return `<li class="ac k-${a.kind}" title="${KIND[a.kind] || ''}"><b>${esc(a.name)}</b>${a.role ? `<span class="r">${esc(a.role)}</span>` : ''}</li>`;
+    }).join('');
+    const tgs = [
+      st.gate ? '<span class="tg tg-gate">◆ 関門</span>' : '',
+      st.cond ? `<span class="tg">条件: ${esc(st.cond)}</span>` : '',
+      st.loop ? `<span class="tg">↺ ${esc(st.loop)}</span>` : ''
+    ].filter(Boolean).join('');
+    return `<div class="${cls}"><div class="st-h"><span>${esc(st.label || '')}</span>${par}</div><ul class="acs">${acs}</ul>` +
+      (st.note ? `<div class="st-note">${esc(st.note)}</div>` : '') + (tgs ? `<div class="tgs">${tgs}</div>` : '') + '</div>';
+  });
+  return `<p class="pipe-l">工程</p><ol class="pipe">${stages.map((h, i) => `<li class="seg">${i ? '<span class="ar" aria-hidden="true"></span>' : ''}${h}</li>`).join('')}</ol>`;
+}
+function factsHTML(s) {
+  const rows = [];
+  const io = [];
+  if (s.inputs && s.inputs.length) rows.push(['受け取るもの', esc(s.inputs.join(' / '))]);
+  if (s.outputs && s.outputs.length) rows.push(['出すもの', esc(s.outputs.join(' / '))]);
+  if (s.access) {
+    const a = s.access;
+    let t = accessChips(s);
+    if (a.note) t += `<span class="nx">${esc(a.note)}</span>`;
+    if (a.external && a.external.length) t += a.external.map(e => `<span class="nx">外部: ${esc(e)}</span>`).join('');
+    rows.push(['変更する範囲', t]);
   }
+  if (s.gates && s.gates.length) rows.push(['人の判断を挟むところ', s.gates.map(g => `<span class="nx">${esc(g)}</span>`).join('')]);
+  if (s.next && s.next.length) rows.push(['ほかのスキルとの関係', s.next.map(n => `<span class="nx">${pill(n.to)} ${esc(n.note || '')}</span>`).join('')]);
+  if (!rows.length) return '';
+  return '<dl class="facts">' + rows.map(r => `<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join('') + '</dl>';
+}
+function moreHTML(s) {
+  const parts = [];
+  const list = (title, arr) => { if (arr && arr.length) parts.push(`<div><h5>${title}</h5><ul>${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`); };
+  list('検証のしかた', s.verify);
+  if (s.budget) parts.push(`<div><h5>上限</h5><p>${esc(s.budget)}</p></div>`);
+  list('止まる条件', s.stops);
+  list('設計上の工夫', s.notes);
+  if (s.detail) parts.push(`<div><h5>補足</h5><p>${esc(s.detail)}</p></div>`);
+  if (!parts.length) return '';
+  const label = [s.verify && s.verify.length ? '検証のしかた' : '', s.budget || (s.stops && s.stops.length) ? '上限と止まる条件' : '', (s.notes && s.notes.length) || s.detail ? '設計上の工夫' : ''].filter(Boolean).join('・');
+  return `<details class="more"><summary>${label}</summary><div class="more-b">${parts.join('')}</div></details>`;
+}
+function cardHTML(s, withId) {
+  const pats = (s.patterns || []).filter(p => patById[p]);
+  return `<article class="card"${withId ? ` id="${esc(s.id)}"` : ''} data-id="${esc(s.id)}">` +
+    `<header class="card-h"><h4 class="card-n">${esc(s.id)}</h4>${badge(s)}${invChip(s)}<span class="chip">${esc(srcById[s.source].short)}</span></header>` +
+    `<p class="card-one">${esc(s.one)}</p>` + cmdHTML(s) + sayHTML(s) + pipeHTML(s.pipeline) + factsHTML(s) +
+    (pats.length ? `<p class="pt"><span class="l">使っている設計</span>${pats.map(p => `<button type="button" class="pchip" data-pattern="${esc(p)}">${esc(patById[p].name)}</button>`).join('')}</p>` : '') +
+    moreHTML(s) + '</article>';
+}
+function rowHTML(s, withId) {
+  const inv = s.command ? `<code>${esc(s.command)}${s.args ? ' ' + esc(s.args) : ''}</code>` : `<span class="auto">${esc(s.commandNote || '自動')}</span>`;
+  let nl;
+  if (s.invoke === 'explicit') nl = `<span class="warn">自然言語では起動しない。${esc(s.invokeNote || '')}</span>`;
+  else if (s.invoke === 'auto') nl = `<span class="warn">${esc(s.invokeNote || '該当する作業のときに自動で読み込まれる')}</span>`;
+  else nl = (s.say || []).map(p => `「${esc(p)}」`).join('') + (s.invokeNote ? `<span class="warn"> ${esc(s.invokeNote)}</span>` : '');
+  return `<tr${withId ? ` id="${esc(s.id)}"` : ''} data-id="${esc(s.id)}"><td class="skill">${esc(s.id)}</td><td class="inv">${inv}</td><td class="nl">${nl}</td><td class="what">${badge(s)}${esc(s.one)}</td></tr>`;
+}
+const tableHead = '<tr><th class="col">スキル</th><th class="col">呼び出し</th><th class="col">頼み方</th><th class="col">内容</th></tr>';
 
+/* ---------- static sections ---------- */
+function renderHeader() {
+  $('lede').textContent = D.meta.lede;
+  const custom = SK.filter(s => s.tier === 'custom').length;
+  $('counts').innerHTML = `<span class="total">全 <strong>${SK.length}</strong> スキル</span>` +
+    D.sources.map(src => `<span>${esc(src.label)} <strong>${SK.filter(s => s.source === src.id).length}</strong></span>`).join('') +
+    `<span>うち独自運用 <strong>${custom}</strong></span>`;
+  $('try').innerHTML = '<span>例:</span>' + D.meta.examples.map(e => `<button type="button" data-q="${esc(e)}">${esc(e)}</button>`).join('');
+}
+function flowHTML(flow) {
+  return '<div class="flow">' + flow.map((step, i) => {
+    const nodes = step.items.map(it => {
+      let inner;
+      if (it.id) inner = pill(it.id);
+      else inner = `<span class="fx${it.kind ? ' ' + it.kind : ''}">${esc(it.text)}</span>`;
+      return `<div class="fnode">${inner}${it.cap ? `<span class="cap">${esc(it.cap)}</span>` : ''}</div>`;
+    }).join('');
+    const body = `<div class="fstep">${step.when ? `<span class="when">${esc(step.when)}</span>` : ''}${nodes}</div>`;
+    return i ? `<div class="fseg"><span class="far" aria-hidden="true"></span>${body}</div>` : body;
+  }).join('') + '</div>';
+}
+function renderSituations() {
+  $('situations').innerHTML = `<h2>状況から引く</h2><p class="secnote">${esc(D.meta.situationsNote)}</p><div class="sgrid">` +
+    D.situations.map(s => `<article class="sit"><h3>${esc(s.title)}</h3><p class="lead">${esc(s.lead)}</p>${flowHTML(s.flow)}</article>`).join('') + '</div>';
+}
+function renderSkills() {
+  const legend = '<div class="legend"><span class="lgl">工程図の見方</span>' +
+    '<span><i class="dot" style="background:var(--main-dot)"></i>本体(オーケストレーター)</span>' +
+    '<span><i class="dot" style="background:var(--sub-dot)"></i>独立したサブエージェント</span>' +
+    '<span><i class="dot" style="background:var(--script-dot)"></i>決定論スクリプト</span>' +
+    '<span><i class="dot" style="background:var(--human-dot)"></i>人の判断</span>' +
+    '<span><i class="gatekey"></i>通らないと先へ進めない関門</span>' +
+    '<span><i class="condkey"></i>条件つきの工程</span></div>';
+  $('skills').innerHTML = `<h2>独自運用スキルの個票</h2><p class="secnote">${esc(D.meta.skillsNote)}</p>${legend}` +
+    D.groups.map(g => {
+      const list = g.skills.map(id => byId[id]).filter(Boolean);
+      return `<h3 class="grp-h" id="g-${esc(g.id)}">${esc(g.title)}<span class="n">${list.length}</span></h3>` +
+        (g.note ? `<p class="grp-note">${esc(g.note)}</p>` : '') +
+        `<div class="cards">${list.map(s => cardHTML(s, true)).join('')}</div>`;
+    }).join('');
+}
+function renderPatterns() {
+  $('patterns').innerHTML = `<h2>繰り返し使っている設計</h2><p class="secnote">${esc(D.meta.patternsNote)}</p><div class="pgrid">` +
+    D.patterns.map(p => {
+      const users = SK.filter(s => (s.patterns || []).indexOf(p.id) >= 0);
+      return `<article class="pcard" id="p-${esc(p.id)}"><h3>${esc(p.name)}</h3><p>${esc(p.gist)}</p><p class="why">${esc(p.why)}</p>` +
+        `<div class="who">${users.map(s => pill(s.id)).join('')}</div>` +
+        `<button type="button" class="only" data-pattern="${esc(p.id)}">この ${users.length} 個だけ並べる</button></article>`;
+    }).join('') + '</div>';
+}
+function renderProvided() {
+  const srcs = D.sources.filter(src => SK.some(s => s.source === src.id && s.tier === 'provided'));
+  $('provided').innerHTML = `<h2>提供スキル</h2><p class="secnote">${esc(D.meta.providedNote)}</p><div class="tblwrap"><table>${tableHead}` +
+    srcs.map(src => {
+      const list = SK.filter(s => s.source === src.id && s.tier === 'provided');
+      return `<tr class="grow"><th colspan="4" id="src-${esc(src.id)}">${esc(src.label)}<span class="n">${list.length}</span>${src.note ? `<span class="gn">${esc(src.note)}</span>` : ''}</th></tr>` +
+        list.map(s => rowHTML(s, true)).join('');
+    }).join('') + '</table></div>';
+}
+function renderAbout() {
+  const m = D.meta;
+  const ul = arr => '<ul>' + arr.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>';
+  $('about').innerHTML = '<h2>このカタログについて</h2><div class="about">' +
+    `<div><h3>検証の記録(${esc(m.verifiedOn)})</h3>${ul(m.scope)}</div>` +
+    `<div><h3>前の版から直したところ</h3>${ul(m.changes)}</div>` +
+    `<div><h3>確認できていないところ</h3>${ul(m.unverified)}</div>` +
+    `<div><h3>補足</h3>${ul(m.notes)}</div>` +
+    `<div><h3>機械可読データ</h3><p>${esc(m.machineNote)}</p><div class="btns">` +
+    '<button type="button" class="copy" data-export="json">JSON をコピー</button>' +
+    '<button type="button" class="copy" data-export="md">呼び出し早見表(Markdown)をコピー</button></div></div></div>';
+}
+function renderToc() {
+  const items = [['situations', '状況から引く'], ['skills', '独自運用スキルの個票']]
+    .concat(D.groups.map(g => ['g-' + g.id, g.title, true]))
+    .concat([['patterns', '繰り返し使っている設計'], ['provided', '提供スキル']])
+    .concat(D.sources.filter(src => SK.some(s => s.source === src.id && s.tier === 'provided')).map(src => ['src-' + src.id, src.short, true]))
+    .concat([['about', 'このカタログについて']]);
+  $('toc').innerHTML = items.map(it => `<a href="#${it[0]}"${it[2] ? ' class="sub"' : ''}>${esc(it[1])}</a>`).join('');
+}
+
+/* ---------- search ---------- */
+const norm = s => (s || '').normalize('NFKC').toLowerCase().replace(/[\s　「」『』、。・,.\-_\/()\[\]<>|:"'#?!]/g, '');
+const isHira = c => c >= 'ぁ' && c <= 'ゟ';
+/* A query is matched by character pairs. Pairs made of kanji / katakana / latin carry the meaning;
+   pairs that contain hiragana are mostly particles and verb endings, so they count for little. */
+const PAIR_W = [1, 0.3, 0.06];
+/* Pairs found in many skills (e.g. "slack", "レビュー") say less than pairs found in a few, so they weigh less. */
+const dfCache = new Map();
+function rarity(g) {
+  let df = dfCache.get(g);
+  if (df === undefined) { df = 0; for (const s of SK) if (s._all.indexOf(g) >= 0) df++; dfCache.set(g, df); }
+  return df ? Math.log(1 + SK.length / df) / Math.log(1 + SK.length) : 0.5;
+}
+function token(raw) {
+  const n = norm(raw), g = [];
+  let w = 0;
+  for (let i = 0; i < n.length - 1; i++) {
+    const pair = n.slice(i, i + 2);
+    const pw = PAIR_W[(isHira(n[i]) ? 1 : 0) + (isHira(n[i + 1]) ? 1 : 0)] * rarity(pair);
+    g.push([pair, pw]); w += pw;
+  }
+  if (n.length === 1) w = isHira(n) ? 0 : 0.5 * rarity(n);
+  return { n, g, w };
+}
+function cover(t, fn) {
+  if (!fn) return 0;
+  if (fn.indexOf(t.n) >= 0) return 1;
+  let tot = 0, hit = 0;
+  for (const [g, pw] of t.g) { tot += pw; if (fn.indexOf(g) >= 0) hit += pw; }
+  return tot ? (hit / tot) * 0.8 : 0;
+}
+const INVOKE_W = { nl: 1, explicit: 1, auto: 0.95, named: 0.9, none: 0.8 };
+SK.forEach(s => {
+  const pipeTxt = (s.pipeline || []).map(st => (st.label || '') + st.actors.map(a => a.name + (a.role || '')).join('')).join('');
+  const f = [
+    [norm(s.id), 6],
+    [norm((s.say || []).join('')), 5],
+    [norm((s.keys || []).join('')), 5],
+    [norm(s.one), 4],
+    [norm((s.command || '') + (s.args || '')), 3],
+    [norm([s.detail, s.invokeNote, (s.inputs || []).join(''), (s.outputs || []).join(''), (s.notes || []).join(''), (s.verify || []).join('')].join('')), 2],
+    [norm(pipeTxt), 1]
+  ];
+  s._f = f;
+  s._all = f.map(x => x[0]).join('');
+  s._say = (s.say || []).map(norm).filter(Boolean);
+});
+function score(s, tokens, whole) {
+  let wsum = 0, csum = 0, total = 0;
+  for (const t of tokens) {
+    wsum += t.w; csum += t.w * cover(t, s._all);
+    let best = 0, sum = 0;
+    for (const f of s._f) { const c = cover(t, f[0]) * f[1]; if (c > best) best = c; sum += c; }
+    total += t.w * (best + 0.15 * sum);
+  }
+  if (!wsum || csum / wsum < 0.34) return -1;
+  /* A request that is (close to) one of the skill's own trigger phrases beats a longer phrase that merely contains it. */
+  let phrase = 0;
+  for (const p of s._say) {
+    if (p === whole) phrase = Math.max(phrase, 6);
+    else if (p.indexOf(whole) >= 0) phrase = Math.max(phrase, 3 * whole.length / p.length);
+    else if (whole.indexOf(p) >= 0) phrase = Math.max(phrase, 3 * p.length / whole.length);
+  }
+  return (total / wsum + phrase) * (INVOKE_W[s.invoke] || 1);
+}
+
+/* ---------- filter state ---------- */
+const LENSES = [
+  { id: 'custom', label: '独自運用のみ', test: s => s.tier === 'custom' },
+  { id: 'nl', label: '言えば起動', test: s => s.invoke === 'nl' },
+  { id: 'explicit', label: '打ったときだけ', test: s => s.invoke === 'explicit' },
+  { id: 'team', label: 'チーム編成', test: s => s.shape === 'team' },
+  { id: 'readonly', label: '読み取り専用', test: s => !!s.access && s.access.level === 'readonly' && !(s.access.external || []).length },
+  { id: 'external', label: '外部に書き込む', test: s => !!s.access && (s.access.external || []).length > 0 }
+];
+const state = { q: '', lens: '', pattern: '' };
+const MAIN = ['situations', 'skills', 'patterns', 'provided', 'about'];
+
+function renderLens() {
+  $('lens').innerHTML = LENSES.map(l => `<button type="button" class="lz" data-lens="${l.id}" aria-pressed="${state.lens === l.id}">${l.label}<span class="n"> ${SK.filter(l.test).length}</span></button>`).join('');
+}
+function howToStart(s) {
+  const cmd = s.command ? `<code>${esc(s.command)}</code>` : `<code>${esc(s.id)}</code>`;
+  if (s.invoke === 'nl') return (s.say && s.say.length) ? `「${esc(s.say[0])}」のように頼めば起動する。` : '依頼内容に応じて自動で起動する。';
+  if (s.invoke === 'explicit') return `自然言語では起動しない。${cmd}${s.args ? ' に引数を付けて' : ' と'}打つ。`;
+  if (s.invoke === 'named') return `名指ししたときだけ直接起動する。${esc(s.invokeNote || '')}`;
+  if (s.invoke === 'auto') return '呼び出しは不要。該当する作業のときに自動で読み込まれる。';
+  return esc(s.invokeNote || '単体では起動しない。');
+}
+function answerHTML(q, ranked) {
+  const cmdOf = s => `<code>${esc(s.command || s.id)}</code>`;
+  const near = ranked.filter(x => x.sc >= ranked[0].sc * 0.85).slice(0, 4).map(x => x.s);
+  if (near.length > 1) {
+    return `<div class="answer"><span class="q">「${esc(q)}」に近いスキルが ${near.length} つある</span>` +
+      near.map(s => `${cmdOf(s)} — ${esc(s.one)}`).join('<br>') + '</div>';
+  }
+  const s = near[0];
+  return `<div class="answer"><span class="q">「${esc(q)}」にいちばん近いスキル</span>${cmdOf(s)} — ${esc(s.one)} ${howToStart(s)}</div>`;
+}
+function renderResults() {
+  const tokens = state.q.split(/[\s　]+/).map(token).filter(x => x.w > 0);
+  const whole = norm(state.q);
+  const lens = LENSES.find(l => l.id === state.lens);
+  let list = SK.map((s, i) => ({ s, i, sc: tokens.length ? score(s, tokens, whole) : 0 })).filter(x => x.sc >= 0);
+  if (lens) list = list.filter(x => lens.test(x.s));
+  if (state.pattern) list = list.filter(x => (x.s.patterns || []).indexOf(state.pattern) >= 0);
+  if (tokens.length) {
+    const top = list.reduce((m, x) => Math.max(m, x.sc), 0);
+    list = list.filter(x => x.sc >= top * 0.45).sort((a, b) => b.sc - a.sc || a.i - b.i);
+  }
+  const custom = list.filter(x => x.s.tier === 'custom').map(x => x.s);
+  const provided = list.filter(x => x.s.tier === 'provided').map(x => x.s);
+  const cond = [state.q ? `「${esc(state.q)}」` : '', lens ? esc(lens.label) : '', state.pattern ? '設計: ' + esc(patById[state.pattern].name) : ''].filter(Boolean).join(' × ');
+  let html = `<h2>絞り込み結果</h2><div class="rhead"><span class="cnt">${cond} — ${list.length} 件(独自運用 ${custom.length}・提供 ${provided.length})</span><button type="button" class="clear" data-clear>絞り込みを解除</button></div>`;
+  if (!list.length) {
+    html += '<p class="empty">当てはまるスキルは見つからなかった。言い換えるか、絞り込みを解除して「状況から引く」を見てほしい。</p>';
+  } else {
+    if (tokens.length) html += answerHTML(state.q, list);
+    if (state.pattern && !tokens.length) { const p = patById[state.pattern]; html += `<div class="answer"><span class="q">${esc(p.name)}</span>${esc(p.gist)}</div>`; }
+    if (custom.length) html += `<div class="cards">${custom.map(s => cardHTML(s, false)).join('')}</div>`;
+    if (provided.length) html += `<div class="tblwrap"><table>${tableHead}${provided.map(s => rowHTML(s, false)).join('')}</table></div>`;
+  }
+  $('results').innerHTML = html;
+}
+function apply() {
+  const active = !!(state.q || state.lens || state.pattern);
+  document.body.classList.toggle('filtering', active);
+  MAIN.forEach(id => { $(id).hidden = active; });
+  $('results').hidden = !active;
+  $('try').hidden = active;
+  if (active) renderResults();
+  document.querySelectorAll('.lz').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lens === state.lens)));
+}
+function reset() { state.q = ''; state.lens = ''; state.pattern = ''; $('q').value = ''; apply(); }
+function go(id) {
+  if (!byId[id]) return;
+  reset();
+  const el = $(id);
+  if (!el) return;
+  el.scrollIntoView({ block: 'start' });
+  el.classList.add('flash');
+  setTimeout(() => el.classList.remove('flash'), 1200);
+  try { history.replaceState(null, '', '#' + id); } catch (e) { /* some browsers refuse this on file:// pages */ }
+}
+
+/* ---------- copy / export ---------- */
+function copyText(text, btn) {
+  const done = () => { if (!btn) return; const t = btn.textContent; btn.textContent = 'コピーした'; btn.classList.add('done'); setTimeout(() => { btn.textContent = t; btn.classList.remove('done'); }, 1200); };
+  const fallback = () => {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) { /* clipboard unavailable */ }
+    document.body.removeChild(ta);
+  };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+}
+function exportMarkdown() {
+  const cell = t => String(t || '').replace(/\|/g, '\\|');
+  const lines = ['| スキル | 呼び出し | 起動 | 内容 |', '|---|---|---|---|'];
+  SK.forEach(s => {
+    const inv = s.command ? '`' + s.command + (s.args ? ' ' + s.args : '') + '`' : (s.commandNote || '');
+    lines.push(`| ${s.id} | ${cell(inv)} | ${INVOKE[s.invoke]} | ${cell(s.one)} |`);
+  });
+  return lines.join('\n');
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-go],[data-copy],[data-pattern],[data-lens],[data-clear],[data-q],[data-export]');
+  if (!t) return;
+  if (t.dataset.go) { go(t.dataset.go); return; }
+  if (t.dataset.copy) { copyText(t.dataset.copy, t); return; }
+  if (t.dataset.export) { copyText(t.dataset.export === 'json' ? document.getElementById('catalog-data').textContent : exportMarkdown(), t); return; }
+  if (t.dataset.pattern) { state.q = ''; $('q').value = ''; state.lens = ''; state.pattern = t.dataset.pattern; apply(); window.scrollTo(0, $('results').offsetTop - stick()); return; }
+  if (t.dataset.lens) { state.lens = state.lens === t.dataset.lens ? '' : t.dataset.lens; apply(); if (state.lens) window.scrollTo(0, Math.min(window.scrollY, $('results').offsetTop - stick())); return; }
+  if (t.hasAttribute('data-clear')) { reset(); return; }
+  if (t.dataset.q) { $('q').value = t.dataset.q; state.q = t.dataset.q; apply(); $('q').focus(); }
+});
+let timer = 0;
+$('q').addEventListener('input', e => {
+  clearTimeout(timer);
+  const v = e.target.value.trim();
+  timer = setTimeout(() => { const was = !!(state.q || state.lens || state.pattern); state.q = v; apply(); if (!was && v) window.scrollTo(0, Math.min(window.scrollY, $('results').offsetTop - stick())); }, 90);
+});
+document.addEventListener('keydown', e => {
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (e.key === '/' && tag !== 'input' && tag !== 'textarea' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); $('q').focus(); $('q').select(); }
+  else if (e.key === 'Escape' && (state.q || state.lens || state.pattern)) { reset(); $('q').blur(); }
+});
+window.addEventListener('beforeprint', () => { document.querySelectorAll('details.more').forEach(d => { d.open = true; }); });
+
+/* ---------- theme ---------- */
+(function () {
+  const btn = $('theme'), order = ['', 'light', 'dark'], label = { '': '配色: 自動', light: '配色: ライト', dark: '配色: ダーク' };
+  let cur = '';
+  try { cur = localStorage.getItem('skillcat-theme') || ''; } catch (e) { /* storage unavailable */ }
+  const set = v => {
+    cur = v;
+    if (v) document.documentElement.setAttribute('data-theme', v); else document.documentElement.removeAttribute('data-theme');
+    btn.textContent = label[v];
+    try { if (v) localStorage.setItem('skillcat-theme', v); else localStorage.removeItem('skillcat-theme'); } catch (e) { /* storage unavailable */ }
+  };
+  set(order.indexOf(cur) >= 0 ? cur : '');
+  btn.addEventListener('click', () => set(order[(order.indexOf(cur) + 1) % order.length]));
+})();
+
+/* ---------- toc tracking ---------- */
+function trackToc() {
+  const links = Array.prototype.slice.call(document.querySelectorAll('nav.toc a'));
+  const targets = links.map(a => $(a.getAttribute('href').slice(1)));
+  let ticking = false;
   function update() {
-    var line = window.scrollY + Math.min(window.innerHeight * 0.25, 160);
-    var current = sections[0];
-    for (var i = 0; i < sections.length; i++) {
-      if (sections[i].offsetTop <= line) { current = sections[i]; }
-    }
-    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) {
-      current = sections[sections.length - 1];
-    }
-    setActive(current.id);
+    if (document.body.classList.contains('filtering')) return;
+    const line = window.scrollY + 110;
+    let cur = 0;
+    targets.forEach((el, i) => { if (el && el.getBoundingClientRect().top + window.scrollY <= line) cur = i; });
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) cur = targets.length - 1;
+    links.forEach((a, i) => { a.classList.toggle('active', i === cur); if (i === cur) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
   }
-
-  var ticking = false;
-  window.addEventListener('scroll', function () {
-    if (ticking) { return; }
-    ticking = true;
-    requestAnimationFrame(function () { update(); ticking = false; });
-  }, { passive: true });
+  window.addEventListener('scroll', () => { if (ticking) return; ticking = true; requestAnimationFrame(() => { update(); ticking = false; }); }, { passive: true });
   window.addEventListener('resize', update);
   update();
+}
+
+/* ---------- sticky bar height (it wraps to two rows on narrow screens) ---------- */
+function stick() { return document.querySelector('.ask').offsetHeight + 16; }
+function measure() { document.documentElement.style.setProperty('--stick', stick() + 'px'); }
+window.addEventListener('resize', measure);
+if (window.ResizeObserver) new ResizeObserver(measure).observe(document.querySelector('.ask'));
+
+/* ---------- boot ---------- */
+renderHeader(); renderLens(); renderSituations(); renderSkills(); renderPatterns(); renderProvided(); renderAbout(); renderToc();
+measure();
+apply(); trackToc();
+const h = decodeURIComponent(location.hash.slice(1));
+if (h && byId[h]) setTimeout(() => go(h), 0);
 })();
 </script>
+</body>
 </html>
